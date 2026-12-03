@@ -29,6 +29,8 @@ jobs:
             preset: "Windows Desktop"
           - name: linux
             preset: "Linux"
+          - name: android
+            preset: "Android"
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -62,6 +64,22 @@ jobs:
         shell: bash
         run: set -o pipefail; /home/runner/godot/godot --headless --import 2>&1 | tail -2
 
+      - name: Configure Android SDK paths (android only)
+        if: matrix.name == 'android'
+        shell: bash
+        run: |
+          mkdir -p ~/.config/godot
+          JAVA_PATH="${JAVA_HOME:-}"
+          if [ -z "$JAVA_PATH" ]; then JAVA_PATH="$(dirname $(dirname $(readlink -f $(which java))))"; fi
+          cat > ~/.config/godot/editor_settings-4.4.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/java_sdk_path = "$JAVA_PATH"
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          EOF
+          echo "editor settings written with sdk=$ANDROID_HOME java=$JAVA_PATH"
+
       - name: Export ${{ matrix.name }}
         shell: bash
         run: |
@@ -70,6 +88,7 @@ jobs:
           OUT="index.html"
           if [ "${{ matrix.name }}" = "windows" ]; then OUT="ShalgamGame.exe"; fi
           if [ "${{ matrix.name }}" = "linux" ]; then OUT="ShalgamGame.x86_64"; fi
+          if [ "${{ matrix.name }}" = "android" ]; then OUT="ShalgamGame-unsigned.apk"; fi
           /home/runner/godot/godot --headless --export-release "${{ matrix.preset }}" \
             "export/${{ matrix.name }}/$OUT" 2>&1 | tail -3
           # تزریق جوی‌استیک لمسی و دکمهٔ قابلیت در نسخهٔ وب
@@ -77,8 +96,24 @@ jobs:
             python3 inject_joystick.py export/web/index.html
           fi
 
+      - name: Sign Android APK
+        if: matrix.name == 'android'
+        shell: bash
+        run: |
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          echo "using build-tools: $BT"
+          $BT/zipalign -f -p 4 export/android/ShalgamGame-unsigned.apk export/android/ShalgamGame-aligned.apk
+          $BT/apksigner sign \
+            --ks android/shalgam-release.keystore \
+            --ks-key-alias shalgam \
+            --ks-pass pass:shalgam2026 --key-pass pass:shalgam2026 \
+            --out export/ShalgamGame-android.apk export/android/ShalgamGame-aligned.apk
+          $BT/apksigner verify export/ShalgamGame-android.apk
+          echo "APK signed and verified"
+
       - name: Zip build
         shell: bash
+        if: matrix.name != 'android'
         run: |
           python3 - <<'PY'
           import os, zipfile
@@ -99,7 +134,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: shalgam-${{ matrix.name }}
-          path: export/*.zip
+          path: |
+            export/*.zip
+            export/*.apk
 
   release:
     name: Publish release
@@ -117,15 +154,20 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'latest' }}
-          name: "شلغم جنگجو — نسخهٔ ۲.۰ (۱۰۰ موج)"
+          name: "شلغم جنگجو — نسخهٔ ۲.۱ (۱۰۰ موج + اپ اندروید)"
           body: |
             ## دانلود نسخهٔ اپ
+            - **ShalgamGame-android.apk** — اندروید (نصب مستقیم — از منابع ناشناس اجازهٔ نصب بدهید)
             - **ShalgamGame-windows.zip** — ویندوز (اکس‌کیوتیو مستقل)
             - **ShalgamGame-linux.zip** — لینوکس
             - **ShalgamGame-web.zip** — نسخهٔ مرورگر (یا همان‌جا بازی کن: GitHub Pages)
+            ## نسخهٔ ۲.۱
+            - اپ اندروید (ARMv7 + ARM64) با آیکون اختصاصی
             ## نسخهٔ ۲.۰
             ۱۰۰ موج، ۱۰ باس، ۳ کاراکتر، ۲۶ سلاح + تکامل، ۱۴ دشمن، ۸ اقلیم، موسیقی و صداگذاری کامل
-          files: rel/*.zip
+          files: |
+            rel/*.zip
+            rel/*.apk
           fail_on_unmatched_files: true
 
   pages:

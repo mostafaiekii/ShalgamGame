@@ -8,13 +8,14 @@
 
 ## 🚀 دانلود نسخهٔ اپ (بدون نیاز به نصب گودوت)
 
-سه راه دارید:
+چهار راه دارید:
 
-1. **بازی در مرورگر (رایحت‌ترین راه):** وارد بخش **Releases** همین مخزن شوید یا به آدرس GitHub Pages بازی بروید.
-2. **دانلود نسخهٔ ویندوز:** از [صفحهٔ Releases](../../releases) فایل `ShalgamGame-windows.zip` را بگیرید، بازش کنید و `ShalgamGame.exe` را اجرا کنید.
-3. **دانلود نسخهٔ لینوکس:** فایل `ShalgamGame-linux.zip` — بعد از باز کردن، `ShalgamGame.x86_64` را اجرا کنید.
+1. **اندروید:** از [صفحهٔ Releases](../../releases) فایل `ShalgamGame-android.apk` را روی گوشی بگیرید و نصب کنید (اجازهٔ «نصب از منابع ناشناس» را بدهید). هم ARM64 و هم ARMv7 پشتیبانی می‌شود.
+2. **بازی در مرورگر:** به آدرس GitHub Pages بروید یا فایل `ShalgamGame-web.zip` را از Releases بگیرید.
+3. **دانلود نسخهٔ ویندوز:** فایل `ShalgamGame-windows.zip` — بازش کنید و `ShalgamGame.exe` را اجرا کنید.
+4. **دانلود نسخهٔ لینوکس:** فایل `ShalgamGame-linux.zip` — بعد از باز کردن، `ShalgamGame.x86_64` را اجرا کنید.
 
-> بعد از هر push به شاخهٔ `main`، GitHub Actions به‌طور خودکار هر سه نسخه را می‌سازد و در Releases می‌گذارد.
+> بعد از هر push به شاخهٔ `main`، GitHub Actions به‌طور خودکار هر چهار نسخه را می‌سازد و در Releases می‌گذارد.
 
 ## 🔧 اجرا از سورس (برای توسعه‌دهنده‌ها)
 
@@ -112,7 +113,8 @@ ShalgamGame/
 │   ├── sfx/                  # ۳۸ افکت صوتی
 │   ├── music/                # ۵ قطعه موسیقی
 │   └── fonts/                # وزیرمتن
-├── .github/workflows/build.yml  # ساخت خودکار ویندوز/لینوکس/وب + ریلیز + Pages
+├── .github/workflows/build.yml  # ساخت خودکار ویندوز/لینوکس/وب/اندروید + ریلیز + Pages
+├── android/shalgam-release.keystore  # کلید امضای APK (برای بازی متن‌باز)
 └── inject_joystick.py        # تزریق کنترل لمسی در نسخهٔ وب
 ```
 
@@ -131,6 +133,10 @@ godot --headless --export-release "Web (HTML5)" export/web/index.html
 python3 inject_joystick.py export/web/index.html
 godot --headless --export-release "Windows Desktop" export/windows/ShalgamGame.exe
 godot --headless --export-release "Linux" export/linux/ShalgamGame.x86_64
+godot --headless --export-release "Android" export/android/ShalgamGame-unsigned.apk
+$ANDROID_HOME/build-tools/34.0.0/zipalign -f -p 4 export/android/ShalgamGame-unsigned.apk aligned.apk
+$ANDROID_HOME/build-tools/34.0.0/apksigner sign --ks android/shalgam-release.keystore \
+  --ks-key-alias shalgam --ks-pass pass:shalgam2026 --out ShalgamGame.apk aligned.apk
 ```
 
 (یا کاری نکنید — GitHub Actions خودش انجام می‌دهد!)
@@ -142,3 +148,5 @@ godot --headless --export-release "Linux" export/linux/ShalgamGame.x86_64
 کد و همهٔ دارایی‌ها (اسپرایت‌های تولیدشده و صداهای ساخته‌شده) با مجوز **MIT** منتشر می‌شوند — آزاد برای استفاده، تغییر و انتشار.
 
 ساخته‌شده با ❤️ و گودوت — شلغم از قابلمه تا افسانه!
+
+> ⚠️ یادداشت امنیتی: کلید امضای APK عمداً در مخزن قرار گرفته (برای بازی متن‌باز و نصب راحت). اگر بازی را با نام پکیج دیگر منتشر می‌کنید، کلید خودتان بسازید.
