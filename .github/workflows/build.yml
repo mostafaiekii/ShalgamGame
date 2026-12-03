@@ -40,14 +40,14 @@ jobs:
           path: |
             /home/runner/godot
             /home/runner/.local/share/godot/export_templates
-          key: godot-${{ env.GODOT_RELEASE }}-v2
+          key: godot-${{ env.GODOT_RELEASE }}-v3
 
       - name: Download Godot + export templates
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
           set -e
           mkdir -p /home/runner/godot
-          mkdir -p /home/runner/.local/share/godot/export_templates/${GODOT_RELEASE}
+          mkdir -p /home/runner/.local/share/godot/export_templates/${GODOT_VERSION}.stable
           curl -sL -o /home/runner/godot/godot.zip \
             "https://github.com/godotengine/godot/releases/download/${GODOT_RELEASE}/Godot_v${GODOT_RELEASE}_linux.x86_64.zip"
           unzip -o -q /home/runner/godot/godot.zip -d /home/runner/godot
@@ -56,7 +56,7 @@ jobs:
           curl -sL -o /tmp/templates.tpz \
             "https://github.com/godotengine/godot/releases/download/${GODOT_RELEASE}/Godot_v${GODOT_RELEASE}_export_templates.tpz"
           unzip -o -q /tmp/templates.tpz -d /tmp/templates
-          mv /tmp/templates/templates/* /home/runner/.local/share/godot/export_templates/${GODOT_RELEASE}/
+          mv /tmp/templates/templates/* /home/runner/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
 
       - name: Import assets
         shell: bash
