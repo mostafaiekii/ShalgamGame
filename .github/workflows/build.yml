@@ -1,0 +1,148 @@
+name: Build Shalgam Survivors (Win / Linux / Web)
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+env:
+  GODOT_VERSION: 4.4.1
+  GODOT_RELEASE: 4.4.1-stable
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: web
+            preset: "Web (HTML5)"
+          - name: windows
+            preset: "Windows Desktop"
+          - name: linux
+            preset: "Linux"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cache Godot binary + export templates
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            /home/runner/godot
+            /home/runner/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_RELEASE }}
+
+      - name: Download Godot + export templates
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p /home/runner/godot /home/runner/.local/share/godot/export_templates
+          curl -sL -o /home/runner/godot/godot.zip \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_RELEASE}/Godot_v${GODOT_RELEASE}_linux.x86_64.zip"
+          unzip -o -q /home/runner/godot/godot.zip -d /home/runner/godot
+          mv /home/runner/godot/Godot_v${GODOT_RELEASE}_linux.x86_64 /home/runner/godot/godot
+          chmod +x /home/runner/godot/godot
+          curl -sL -o /tmp/templates.tpz \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_RELEASE}/Godot_v${GODOT_RELEASE}_export_templates.tpz"
+          unzip -o -q /tmp/templates.tpz -d /tmp/templates
+          cp -r /tmp/templates/templates/. /home/runner/.local/share/godot/export_templates/
+
+      - name: Import assets
+        run: /home/runner/godot/godot --headless --import 2>&1 | tail -2
+
+      - name: Export ${{ matrix.name }}
+        run: |
+          mkdir -p export/${{ matrix.name }}
+          /home/runner/godot/godot --headless --export-release "${{ matrix.preset }}" \
+            export/${{ matrix.name }}/${{ matrix.name == 'web' && 'index.html' || (matrix.name == 'windows' && 'ShalgamGame.exe' || 'ShalgamGame.x86_64') }} 2>&1 | tail -3
+          # تزریق جوی‌استیک لمسی و دکمهٔ قابلیت در نسخهٔ وب
+          if [ "${{ matrix.name }}" = "web" ]; then
+            python3 inject_joystick.py export/web/index.html
+          fi
+
+      - name: Zip build
+        run: |
+          cd export/${{ matrix.name }}
+          if [ "${{ matrix.name }}" = "windows" ]; then
+            zip -r ../ShalgamGame-windows.zip .
+          elif [ "${{ matrix.name }}" = "linux" ]; then
+            chmod +x ShalgamGame.x86_64
+            zip -r ../ShalgamGame-linux.zip .
+          else
+            zip -r ../ShalgamGame-web.zip .
+          fi
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: shalgam-${{ matrix.name }}
+          path: export/*.zip
+
+  release:
+    name: Publish release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+          path: rel
+
+      - name: Create/Update release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'latest' }}
+          name: "شلغم جنگجو — نسخهٔ ۲.۰ (۱۰۰ موج)"
+          body: |
+            ## دانلود نسخهٔ اپ
+            - **ShalgamGame-windows.zip** — ویندوز (اکس‌کیوتیو مستقل)
+            - **ShalgamGame-linux.zip** — لینوکس
+            - **ShalgamGame-web.zip** — نسخهٔ مرورگر (یا همان‌جا بازی کن: GitHub Pages)
+            ## نسخهٔ ۲.۰
+            ۱۰۰ موج، ۱۰ باس، ۳ کاراکتر، ۲۶ سلاح + تکامل، ۱۴ دشمن، ۸ اقلیم، موسیقی و صداگذاری کامل
+          files: rel/*.zip
+          fail_on_unmatched_files: true
+
+  pages:
+    name: Deploy web build to GitHub Pages
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download web artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: shalgam-web
+          path: site
+
+      - name: Unpack web build
+        run: |
+          cd site
+          unzip -o ShalgamGame-web.zip
+          rm -f ShalgamGame-web.zip
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload to Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
