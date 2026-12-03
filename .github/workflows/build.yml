@@ -40,12 +40,14 @@ jobs:
           path: |
             /home/runner/godot
             /home/runner/.local/share/godot/export_templates
-          key: godot-${{ env.GODOT_RELEASE }}
+          key: godot-${{ env.GODOT_RELEASE }}-v2
 
       - name: Download Godot + export templates
         if: steps.cache.outputs.cache-hit != 'true'
         run: |
-          mkdir -p /home/runner/godot /home/runner/.local/share/godot/export_templates
+          set -e
+          mkdir -p /home/runner/godot
+          mkdir -p /home/runner/.local/share/godot/export_templates/${GODOT_RELEASE}
           curl -sL -o /home/runner/godot/godot.zip \
             "https://github.com/godotengine/godot/releases/download/${GODOT_RELEASE}/Godot_v${GODOT_RELEASE}_linux.x86_64.zip"
           unzip -o -q /home/runner/godot/godot.zip -d /home/runner/godot
@@ -54,32 +56,44 @@ jobs:
           curl -sL -o /tmp/templates.tpz \
             "https://github.com/godotengine/godot/releases/download/${GODOT_RELEASE}/Godot_v${GODOT_RELEASE}_export_templates.tpz"
           unzip -o -q /tmp/templates.tpz -d /tmp/templates
-          cp -r /tmp/templates/templates/. /home/runner/.local/share/godot/export_templates/
+          mv /tmp/templates/templates/* /home/runner/.local/share/godot/export_templates/${GODOT_RELEASE}/
 
       - name: Import assets
-        run: /home/runner/godot/godot --headless --import 2>&1 | tail -2
+        shell: bash
+        run: set -o pipefail; /home/runner/godot/godot --headless --import 2>&1 | tail -2
 
       - name: Export ${{ matrix.name }}
+        shell: bash
         run: |
+          set -o pipefail
           mkdir -p export/${{ matrix.name }}
+          OUT="index.html"
+          if [ "${{ matrix.name }}" = "windows" ]; then OUT="ShalgamGame.exe"; fi
+          if [ "${{ matrix.name }}" = "linux" ]; then OUT="ShalgamGame.x86_64"; fi
           /home/runner/godot/godot --headless --export-release "${{ matrix.preset }}" \
-            export/${{ matrix.name }}/${{ matrix.name == 'web' && 'index.html' || (matrix.name == 'windows' && 'ShalgamGame.exe' || 'ShalgamGame.x86_64') }} 2>&1 | tail -3
+            "export/${{ matrix.name }}/$OUT" 2>&1 | tail -3
           # تزریق جوی‌استیک لمسی و دکمهٔ قابلیت در نسخهٔ وب
           if [ "${{ matrix.name }}" = "web" ]; then
             python3 inject_joystick.py export/web/index.html
           fi
 
       - name: Zip build
+        shell: bash
         run: |
-          cd export/${{ matrix.name }}
-          if [ "${{ matrix.name }}" = "windows" ]; then
-            zip -r ../ShalgamGame-windows.zip .
-          elif [ "${{ matrix.name }}" = "linux" ]; then
-            chmod +x ShalgamGame.x86_64
-            zip -r ../ShalgamGame-linux.zip .
-          else
-            zip -r ../ShalgamGame-web.zip .
-          fi
+          python3 - <<'PY'
+          import os, zipfile
+          name = "${{ matrix.name }}"
+          src = f"export/{name}"
+          out = f"export/ShalgamGame-{name}.zip"
+          if name == "linux":
+              os.chmod("export/linux/ShalgamGame.x86_64", 0o755)
+          with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+              for root, _, files in os.walk(src):
+                  for f in files:
+                      p = os.path.join(root, f)
+                      z.write(p, os.path.relpath(p, src))
+          print("zipped ->", out, os.path.getsize(out), "bytes")
+          PY
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
