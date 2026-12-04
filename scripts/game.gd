@@ -253,30 +253,16 @@ const EVOS := {
         "chickpea_boomerang": {"evo": "boomerang_double", "item": "gheysi"},
 }
 
-# ---------------- کاراکترهای قابل انتخاب (۳) ----------------
+# ---------------- کاراکتر قابل انتخاب (فقط شلغم) ----------------
+# به درخواست کاربر: تنها کاراکتر بازیکن «شلغم جنگجو» است؛
+# کاهو نینجا و بادمجان رزمی حذف شدند.
 const CHARS := {
         "turnip": {
-                "name": "شلغم جنگجو", "title": "قهرمان متعادل باغچه",
+                "name": "شلغم جنگجو", "title": "قهرمان یگانهٔ باغچه",
                 "sprite": "res://assets/images/player.png",
-                "desc": "متعادل و سرسخت؛ برای شروع عالی است.",
+                "desc": "متعادل و سرسخت؛ افسانهٔ باغچهٔ مادربزرگ.",
                 "mods": {}, "start": ["pepper_pistol", "carrot_bow", "eggplant_sword"],
                 "ability": {"id": "heal", "cd": 40.0, "name": "شلغم‌نوش", "desc": "۳۰٪ جان از دست‌رفته را برمی‌گرداند"},
-        },
-        "lettuce": {
-                "name": "کاهو نینجا", "title": "سریع اما شکننده",
-                "sprite": "res://assets/images/hero_lettuce.png",
-                "desc": "+۱۸٪ سرعت، +۸٪ فرار، −۱۰٪ آسیب — با شروع مسلسل ذرت.",
-                "mods": {"speed_pct": 18.0, "dodge": 8.0, "damage_pct": -10.0},
-                "start": ["corn_smg", "pepper_pistol"],
-                "ability": {"id": "dash", "cd": 6.0, "name": "جهش سایه", "desc": "جهش سریع با مصونیت کوتاه"},
-        },
-        "eggplant": {
-                "name": "بادمجان رزمی", "title": "تانک مشت‌زن",
-                "sprite": "res://assets/images/hero_eggplant.png",
-                "desc": "+۸ جان، +۳ زره، +۱۰٪ آسیب، −۸٪ سرعت — با شروع سلاح سرد.",
-                "mods": {"max_hp": 8.0, "armor": 3.0, "damage_pct": 10.0, "speed_pct": -8.0},
-                "start": ["eggplant_sword", "kebab_skewer"],
-                "ability": {"id": "slam", "cd": 12.0, "name": "کوبش زمینی", "desc": "ضربهٔ سنگین دور شلغم + پرتاب دشمن‌ها"},
         },
 }
 
@@ -501,6 +487,10 @@ var kills := 0
 var wave_time_left := 0.0
 var wave_duration := 20.0
 
+# ---------------- احیا با تماشای تبلیغ ----------------
+const MAX_REVIVES_PER_RUN := 1   # فعلاً هر ران یک بار؛ بعداً با تبلیغ واقعی توسعه می‌یابد
+var revives_used := 0
+
 # ---------------- کامبو ----------------
 var combo := 0
 var combo_best := 0
@@ -554,6 +544,7 @@ func new_run(new_char := "") -> void:
         kills = 0
         wave_time_left = 0.0
         wave_duration = 20.0
+        revives_used = 0
         combo = 0
         combo_best = 0
         combo_timer = 0.0
@@ -647,8 +638,8 @@ func spend_materials(n: int) -> bool:
         return true
 
 func xp_needed() -> int:
-        # منحنی برای ۱۰۰ موج — سطح‌گیری تند در ابتدا، آرام در پایان
-        return 5 + level * 3 + int(pow(float(level), 1.6))
+        # منحنی کندتر برای ۱۰۰ موج — امتیازِ اصلی از جمع‌کردن فیروزه‌ها می‌آید
+        return 8 + level * 5 + int(pow(float(level), 1.85))
 
 func add_xp(n: int) -> void:
         xp += n
@@ -697,9 +688,10 @@ func combo_tick(delta: float) -> void:
                 combo_changed.emit(combo, clampf(combo_timer / combo_window, 0.0, 1.0))
 
 func combo_bonus() -> int:
-        if combo < 5:
+        # پاداش کامبو ملایم‌تر — سیل فیروزهٔ بیهوده حذف شد
+        if combo < 10:
                 return 0
-        return int(floor(combo / 5.0) * combo_bonus_mul)
+        return int(minf(floor(combo / 10.0) * combo_bonus_mul, 3.0))
 
 # ---------------- ارتقای تصادفی ----------------
 func roll_upgrades(count: int) -> Array:
@@ -915,7 +907,7 @@ func save_run() -> void:
                 "stats": stats, "weapons": weapons, "items": items, "companions": companions,
                 "hp": hp, "shield": shield, "materials": materials,
                 "xp": xp, "level": level, "pending_levels": pending_levels,
-                "wave": wave, "kills": kills,
+                "wave": wave, "kills": kills, "revives_used": revives_used,
                 "combo_best": combo_best, "difficulty": difficulty,
                 "char_id": char_id, "endless": endless,
                 "saved_at": Time.get_datetime_string_from_system(false, true),
@@ -942,6 +934,9 @@ func load_run() -> bool:
         items = parsed.get("items", [])
         companions = parsed.get("companions", [])
         char_id = str(parsed.get("char_id", "turnip"))
+        # سیوهای قدیمی با کاراکترهای حذف‌شده → شلغم
+        if not CHARS.has(char_id):
+                char_id = "turnip"
         endless = bool(parsed.get("endless", false))
         hp = float(parsed.get("hp", 20.0))
         shield = float(parsed.get("shield", 0.0))
@@ -951,6 +946,7 @@ func load_run() -> bool:
         pending_levels = int(parsed.get("pending_levels", 0))
         wave = int(parsed.get("wave", 1))
         kills = int(parsed.get("kills", 0))
+        revives_used = int(parsed.get("revives_used", 0))
         combo_best = int(parsed.get("combo_best", 0))
         difficulty = float(parsed.get("difficulty", 1.0))
         wave_time_left = 0.0

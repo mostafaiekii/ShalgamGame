@@ -11,8 +11,11 @@ const PickupScript := preload("res://scripts/pickup.gd")
 const CompanionScript := preload("res://scripts/companion.gd")
 const BulletScript := preload("res://scripts/bullet.gd")
 
-const ARENA_W := 2560.0
-const ARENA_H := 1440.0
+const TILE_W := 2560.0   # اندازهٔ تایل زمین — مپ بی‌نهایت از تکرار همین تایل ساخته می‌شود
+const TILE_H := 1440.0
+# فاصلهٔ اسپاون از بازیکن — کمی بیرون از دید دوربین (زوم ۰.۵ → نیم‌دید ۱۲۸۰×۷۲۰)
+const SPAWN_MARGIN_X := 1430.0
+const SPAWN_MARGIN_Y := 860.0
 
 signal wave_started(wave: int, duration: float, biome_id: int, mod_id: int)
 signal wave_finished
@@ -27,7 +30,8 @@ var pickups: Node2D
 var fx_layer: Node2D
 var companions_layer: Node2D
 var pickup_script = PickupScript
-var ground_sprite: Sprite2D
+var ground_root: Node2D
+var _biome_follow: Array = []   # نودهای محیطی که باید دوربین را دنبال کنند (مپ بی‌نهایت)
 
 var wave_running := false
 var _time_left := 0.0
@@ -50,7 +54,6 @@ var _bullet_pool: Array = []
 
 func _ready() -> void:
         _build_ground()
-        _build_walls()
 
         enemies = Node2D.new(); enemies.name = "Enemies"; add_child(enemies)
         projectiles = Node2D.new(); projectiles.name = "Projectiles"; add_child(projectiles)
@@ -87,35 +90,19 @@ func release_bullet(b) -> void:
                 _bullet_pool.append(b)
 
 func _build_ground() -> void:
-        ground_sprite = Sprite2D.new()
-        ground_sprite.texture = load("res://assets/images/ground.png")
-        ground_sprite.centered = true
-        ground_sprite.position = Vector2.ZERO
-        ground_sprite.z_index = -10
-        add_child(ground_sprite)
-
-func _build_walls() -> void:
-        var walls := Node2D.new()
-        walls.name = "Walls"
-        add_child(walls)
-        var thickness := 60.0
-        var defs := [
-                [Vector2(0, -ARENA_H / 2 - thickness / 2 + 40), Vector2(ARENA_W + 200, thickness)],
-                [Vector2(0, ARENA_H / 2 + thickness / 2 - 40), Vector2(ARENA_W + 200, thickness)],
-                [Vector2(-ARENA_W / 2 - thickness / 2 + 40, 0), Vector2(thickness, ARENA_H + 200)],
-                [Vector2(ARENA_W / 2 + thickness / 2 - 40, 0), Vector2(thickness, ARENA_H + 200)],
-        ]
-        for d in defs:
-                var body := StaticBody2D.new()
-                body.collision_layer = 8
-                body.collision_mask = 0
-                body.position = d[0]
-                var shape := CollisionShape2D.new()
-                var rect := RectangleShape2D.new()
-                rect.size = d[1]
-                shape.shape = rect
-                body.add_child(shape)
-                walls.add_child(body)
+        # مپ بی‌نهایت — شبکهٔ ۳×۳ از تایل زمین که با اسنپ به شبکه، دوربین را دنبال می‌کند
+        ground_root = Node2D.new()
+        ground_root.name = "Ground"
+        ground_root.z_index = -10
+        add_child(ground_root)
+        var tex := load("res://assets/images/ground.png")
+        for i in 3:
+                for j in 3:
+                        var s := Sprite2D.new()
+                        s.texture = tex
+                        s.centered = true
+                        s.position = Vector2((i - 1) * TILE_W, (j - 1) * TILE_H)
+                        ground_root.add_child(s)
 
 # ─────────────── بایوم ───────────────
 func _apply_biome(wave: int) -> void:
@@ -126,12 +113,19 @@ func _apply_biome(wave: int) -> void:
                 if n != null and is_instance_valid(n):
                         n.queue_free()
         _biome_nodes.clear()
+        _biome_follow.clear()
         biome_id = new_biome
         var bdef: Dictionary = Biome.get_def(biome_id)
-        if ground_sprite != null:
-                ground_sprite.modulate = bdef["ground_mod"]
+        # تینت زمین روی کل شبکهٔ تایل‌ها اعمال می‌شود
+        if ground_root != null and is_instance_valid(ground_root):
+                ground_root.modulate = bdef["ground_mod"]
         var created: Array = Biome.apply(self, biome_id)
         _biome_nodes = created
+        # لایه‌های محیطی (پس‌زمینه/مه/ذرات) باید مرکز دید را دنبال کنند
+        for n in created:
+                if n != null and is_instance_valid(n):
+                        if n is Polygon2D or n is Sprite2D or n is CPUParticles2D:
+                                _biome_follow.append(n)
         for e in get_tree().get_nodes_in_group("enemies"):
                 if is_instance_valid(e):
                         e._update_look() if e.has_method("_update_look") else null
@@ -140,8 +134,8 @@ func _apply_biome(wave: int) -> void:
 func start_wave(w: int) -> void:
         Game.wave = w
         is_boss_wave = WaveMod.is_boss_wave(w)
-        # موج‌های کوتاه و پرتپش — باس‌ها بدون محدودیت زمان
-        Game.wave_duration = 45.0 if is_boss_wave else minf(20.0 + (w - 1) * 0.35, 45.0)
+        # زمان موج‌ها بیشتر شد (خواستهٔ کاربر) — باس‌ها تا مرگ باس ادامه دارند
+        Game.wave_duration = 75.0 if is_boss_wave else minf(45.0 + (w - 1) * 0.6, 100.0)
         _time_left = Game.wave_duration
         wave_running = true
         _spawn_t = 0.6
@@ -223,8 +217,6 @@ func _process(delta: float) -> void:
                         if mod_id == WaveMod.ID.AMBUSH and randf() < 0.4 and player != null:
                                 var ang := randf_range(0.0, TAU)
                                 var apos := player.global_position + Vector2.from_angle(ang) * randf_range(380.0, 520.0)
-                                apos.x = clampf(apos.x, -1180, 1180)
-                                apos.y = clampf(apos.y, -640, 640)
                                 _spawn_ambush(_pick_type(), apos)
                                 continue
                         var pos := cluster_point + Vector2(randf_range(-60, 60), randf_range(-60, 60)) if mod_id == WaveMod.ID.SWARM else _edge_point(60.0)
@@ -256,8 +248,6 @@ func _event_gold_rain() -> void:
                 var p = pickup_script.new()
                 p.setup("material")
                 var pos := player.global_position + Vector2(randf_range(-320, 320), randf_range(-260, 260))
-                pos.x = clampf(pos.x, -1150, 1150)
-                pos.y = clampf(pos.y, -610, 610)
                 p.position = pos
                 pickups.add_child(p)
                 # درخشش فرود
@@ -288,17 +278,21 @@ func _pick_type() -> String:
         return WaveMod.pick_type(mod_id, Game.wave)
 
 func _edge_point(min_dist: float) -> Vector2:
+        # مپ بی‌نهایت — دشمن‌ها کمی بیرون از لبهٔ دید دوربینِ روی شلغم ظاهر می‌شوند
+        var center := Vector2.ZERO
+        if player != null and is_instance_valid(player):
+                center = player.global_position
         for attempt in 12:
                 var side := randi() % 4
                 var p := Vector2.ZERO
                 match side:
-                        0: p = Vector2(randf_range(-ARENA_W / 2 + 120, ARENA_W / 2 - 120), -ARENA_H / 2 + 90)
-                        1: p = Vector2(randf_range(-ARENA_W / 2 + 120, ARENA_W / 2 - 120), ARENA_H / 2 - 90)
-                        2: p = Vector2(-ARENA_W / 2 + 90, randf_range(-ARENA_H / 2 + 120, ARENA_H / 2 - 120))
-                        3: p = Vector2(ARENA_W / 2 - 90, randf_range(-ARENA_H / 2 + 120, ARENA_H / 2 - 120))
-                if player == null or p.distance_to(player.global_position) > min_dist:
+                        0: p = center + Vector2(randf_range(-SPAWN_MARGIN_X + 120, SPAWN_MARGIN_X - 120), -SPAWN_MARGIN_Y)
+                        1: p = center + Vector2(randf_range(-SPAWN_MARGIN_X + 120, SPAWN_MARGIN_X - 120), SPAWN_MARGIN_Y)
+                        2: p = center + Vector2(-SPAWN_MARGIN_X, randf_range(-SPAWN_MARGIN_Y + 120, SPAWN_MARGIN_Y - 120))
+                        3: p = center + Vector2(SPAWN_MARGIN_X, randf_range(-SPAWN_MARGIN_Y + 120, SPAWN_MARGIN_Y - 120))
+                if p.distance_to(center) > min_dist:
                         return p
-        return Vector2(0, -ARENA_H / 2 + 90)
+        return center + Vector2(0, -SPAWN_MARGIN_Y)
 
 func spawn_enemy(type: String, pos: Vector2) -> CharacterBody2D:
         var e = EnemyScript.new()
@@ -373,7 +367,7 @@ func on_player_died() -> void:
         wave_running = false
         player_died.emit()
 
-# ─────────────── دوربین: لرزش ───────────────
+# ─────────────── دوربین: دنبال‌کردن شلغم + لرزش — قلب مپ بی‌نهایت ───────────────
 func shake(amount: float) -> void:
         if not Options.screen_shake:
                 return
@@ -382,6 +376,19 @@ func shake(amount: float) -> void:
 func _physics_process(delta: float) -> void:
         if camera == null:
                 return
+        # دوربین همیشه دقیقاً وسط تصویر روی شلغم قفل است — مپ بی‌نهایت ادامه دارد
+        if player != null and is_instance_valid(player):
+                camera.global_position = player.global_position
+        # زمین بی‌نهایت: شبکهٔ تایل‌ها با اسنپ به شبکهٔ زمین دنبال دوربین می‌آیند
+        if ground_root != null and is_instance_valid(ground_root):
+                var cpos := camera.global_position
+                ground_root.global_position = Vector2(
+                        roundf(cpos.x / TILE_W) * TILE_W,
+                        roundf(cpos.y / TILE_H) * TILE_H)
+        # لایه‌های محیطی بایوم هم مرکز دید را دنبال می‌کنند
+        for n in _biome_follow:
+                if n != null and is_instance_valid(n):
+                        n.global_position = camera.global_position
         if _shake > 0.0:
                 _shake = maxf(0.0, _shake - 40.0 * delta)
                 camera.offset = Vector2(randf_range(-_shake, _shake), randf_range(-_shake, _shake))

@@ -116,14 +116,10 @@ func _physics_process(delta: float) -> void:
                 input.y -= 1
         if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
                 input.y += 1
-        # جوی‌استیک لمسی — اولویت با لمس (روی موبایل کیبورد نداریم)
-        var tc = get_tree().get_first_node_in_group("touch_controls")
-        if tc != null and is_instance_valid(tc) and tc.move_vector.length_squared() > 0.02:
-                input = tc.move_vector.limit_length(1.0)
+        # اهرم لمسی دوقلو — اولویت با لمس (اندروید): x از اهرم راست، y از اهرم چپ
+        if TouchControls.enabled and TouchControls.move_vec.length_squared() > 0.02:
+                input = TouchControls.move_vec.limit_length(1.0)
         input = input.normalized()
-        # جوی‌استیک لمسی دوقلو — جمع بردارهای هر دو استیک (چپ/راست)
-        if TouchControls.move_vec.length() > 0.05:
-                input = (input + TouchControls.move_vec).limit_length(1.0)
         # کندی تار
         if slow_t > 0.0:
                 slow_t -= delta
@@ -135,8 +131,7 @@ func _physics_process(delta: float) -> void:
         else:
                 velocity = velocity.move_toward(Vector2.ZERO, FRICTION * delta)
         move_and_slide()
-        position.x = clampf(position.x, -1180, 1180)
-        position.y = clampf(position.y, -640, 640)
+        # نقشهٔ بی‌نهایت — شلغم آزادانه در هر جهتی حرکت می‌کند؛ دوربین او را دنبال می‌کند
 
         Game.regen_tick(delta)
         if invuln > 0.0:
@@ -159,9 +154,6 @@ func _update_ability(delta: float) -> void:
                         FX.shockwave(arena.fx_layer if arena != null and is_instance_valid(arena) else self,
                                 global_position, 44.0, Color(1.0, 0.85, 0.4, 0.5), 0.25)
         var pressed := Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_E) or Input.is_key_pressed(KEY_SHIFT)
-        var tc = get_tree().get_first_node_in_group("touch_controls")
-        if tc != null and is_instance_valid(tc) and tc.ability_held:
-                pressed = true
         if pressed and ability_cd <= 0.0 and not dead:
                 _use_ability()
 
@@ -304,6 +296,8 @@ func take_hit(raw_dmg: float) -> void:
         Anim.hurt(sprite, BASE_SCALE)
         spawn_number(str(Game.fa_num(int(result))), Color(1.0, 0.45, 0.45), true, "player")
         Sfx.play("hurt", -2.0)
+        # ویبرهٔ واقعی گوشی هنگام ضربه خوردن شلغم (تنظیمات ویبره)
+        Options.vibrate(80)
         if arena and arena.has_method("shake"):
                 arena.shake(10.0)
                 FX.burst(arena.fx_layer, global_position + Vector2(0, -30), Color(1.0, 0.4, 0.4), 8, 160.0, 0.4, 0.7)
@@ -352,6 +346,35 @@ func _die() -> void:
         Sfx.play("die", 0.0)
         if arena and arena.has_method("on_player_died"):
                 arena.on_player_died()
+
+# ─────────────── احیا بعد از تماشای تبلیغ ───────────────
+func revive() -> void:
+        # شلغم دوباره بلند می‌شود — بعد از تماشای ویدیوی تبلیغی
+        dead = false
+        Game.hp = Game.stat("max_hp") * 0.6
+        Game.hp_changed.emit(Game.hp, Game.stat("max_hp"))
+        invuln = 3.0
+        velocity = Vector2.ZERO
+        walk_t = 0.0
+        footstep_t = 0.0
+        slow_t = 0.0
+        slow_f = 1.0
+        _impulse = Vector2.ZERO
+        # بازنشانی کامل انیمیشن مرگ
+        if sprite != null and is_instance_valid(sprite):
+                sprite.rotation = 0.0
+                sprite.scale = Vector2(BASE_SCALE, BASE_SCALE)
+                sprite.position = Vector2(0, BASE_Y)
+                sprite.modulate = Color.WHITE
+                sprite.self_modulate = Color.WHITE
+        if shadow != null and is_instance_valid(shadow):
+                shadow.modulate.a = 1.0
+        state = Anim.S.IDLE
+        heal_fx(int(ceil(Game.hp)))
+        Sfx.play("evolve", 0.0)
+        if arena != null and is_instance_valid(arena):
+                FX.shockwave(arena.fx_layer, global_position, 180.0, Color(0.5, 1.0, 0.6, 0.8), 0.5)
+                FX.confetti(arena.fx_layer, global_position + Vector2(0, -40), 24)
 
 # ─────────────── پیروزی — پرش شادی ───────────────
 func play_victory() -> void:

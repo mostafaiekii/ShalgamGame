@@ -80,18 +80,22 @@ static func name_of(biome_id: int) -> String:
 
 # ───────── اعمال بایوم روی میدان: تینت زمین + مه + ذرات محیطی ─────────
 # این تابع نودهای لازم را روی arena می‌سازد و برمی‌گرداند تا caller پاکشان کند
+# (مپ بی‌نهایت: نودها روی مرکز دید دوربین ساخته می‌شوند و arena آن‌ها را دنبال می‌کند)
 static func apply(arena: Node2D, biome_id: int) -> Array:
         var def: Dictionary = DEFS[biome_id]
         var created: Array = []
         if arena == null or not is_instance_valid(arena):
                 return created
+        var cam_pos := Vector2.ZERO
+        if "camera" in arena and arena.camera != null and is_instance_valid(arena.camera):
+                cam_pos = arena.camera.global_position
 
         # ۱) اورلِی پس‌زمینهٔ بایوم (با کمرنگ کردن)
         if def["bg_texture"] != "":
                 var bg := Sprite2D.new()
                 bg.texture = load(def["bg_texture"])
                 bg.centered = true
-                bg.position = Vector2.ZERO
+                bg.position = cam_pos
                 bg.z_index = -9
                 bg.modulate = Color(1, 1, 1, 0.55)
                 arena.add_child(bg)
@@ -102,6 +106,7 @@ static func apply(arena: Node2D, biome_id: int) -> Array:
         fog.polygon = PackedVector2Array([
                 Vector2(-1280, -720), Vector2(1280, -720),
                 Vector2(1280, 720), Vector2(-1280, 720)])
+        fog.position = cam_pos
         fog.color = Color(def["fog_color"].r, def["fog_color"].g, def["fog_color"].b, def["fog_alpha"])
         fog.z_index = 8
         arena.add_child(fog)
@@ -112,7 +117,7 @@ static func apply(arena: Node2D, biome_id: int) -> Array:
         if amb != "none":
                 var p := _make_ambient(amb)
                 if p != null:
-                        p.position = Vector2.ZERO
+                        p.position = cam_pos
                         p.z_index = 7
                         arena.add_child(p)
                         created.append(p)
@@ -130,7 +135,7 @@ static func apply(arena: Node2D, biome_id: int) -> Array:
                         _lightning_flash(arena))
                 created.append(storm_timer)
 
-        # ۵) ذره‌های آتش جهنم فلفلی — جرقه‌های پراکنده
+        # ۵) ذره‌های آتش جهنم فلفلی — جرقه‌های پراکنده دور شلغم
         if biome_id == ID.INFERNO:
                 var em := Timer.new()
                 em.name = "EmberSparkTimer"
@@ -140,8 +145,11 @@ static func apply(arena: Node2D, biome_id: int) -> Array:
                 arena.add_child(em)
                 em.timeout.connect(func():
                         if arena != null and is_instance_valid(arena):
+                                var c := Vector2.ZERO
+                                if "camera" in arena and arena.camera != null and is_instance_valid(arena.camera):
+                                        c = arena.camera.global_position
                                 FX.burst(arena.fx_layer,
-                                        Vector2(randf_range(-1200, 1200), randf_range(-650, 650)),
+                                        c + Vector2(randf_range(-1200, 1200), randf_range(-650, 650)),
                                         Color(1.0, 0.45, 0.15, 0.8), 6, 120.0, 0.5, 0.8, -120.0))
                 created.append(em)
 
@@ -151,10 +159,14 @@ static func apply(arena: Node2D, biome_id: int) -> Array:
 static func _lightning_flash(arena: Node2D) -> void:
         if arena == null or not is_instance_valid(arena):
                 return
+        var cam_pos := Vector2.ZERO
+        if "camera" in arena and arena.camera != null and is_instance_valid(arena.camera):
+                cam_pos = arena.camera.global_position
         var flash := Polygon2D.new()
         flash.polygon = PackedVector2Array([
                 Vector2(-1280, -720), Vector2(1280, -720),
                 Vector2(1280, 720), Vector2(-1280, 720)])
+        flash.position = cam_pos
         flash.color = Color(0.9, 0.95, 1.0, 0.0)
         flash.z_index = 9
         arena.add_child(flash)

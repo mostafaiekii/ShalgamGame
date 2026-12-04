@@ -9,10 +9,11 @@ const HudScript := preload("res://scripts/hud.gd")
 const LevelUpScript := preload("res://scripts/level_up.gd")
 const ShopScript := preload("res://scripts/shop.gd")
 const TouchControlsScript := preload("res://scripts/touch_controls.gd")
+const ReviveOfferScript := preload("res://scripts/revive_offer.gd")
 
-const STORY_TEXT := "باغچهٔ مادربزرگ زیر محاصرهٔ بی‌رحم‌ترین آفت‌های ایران است! کرم‌ها، قارچ‌های خشمگین، هویج‌های کمان‌دار، موش‌های دزد، ملخ‌ها و عنکبوت‌های تارباف برای تصرف آخرین باغچهٔ سالم آمده‌اند.\n\nشلغمِ جنگجو به‌همراه دوست‌هایش — کاهو نینجا و بادمجان رزمی — ۱۰۰ موج حمله را از ۸ اقلیم مختلف دوام می‌آورند. هر ۱۰ موج یک باس عظیم از راه می‌رسد: از کدوی غول‌پیکر تا کدوی عظیم‌الجثه در موج آخر!\n\nفیروزه جمع کن، سلاح‌ها را تا سطح ۴ ارتقا بده و با آیتم درست، تکامل‌شان بده؛ دستیارها بخر و در پایان، افسانهٔ باغچه شو!"
+const STORY_TEXT := "باغچهٔ مادربزرگ زیر محاصرهٔ بی‌رحم‌ترین آفت‌های ایران است! کرم‌ها، قارچ‌های خشمگین، هویج‌های کمان‌دار، موش‌های دزد، ملخ‌ها و عنکبوت‌های تارباف برای تصرف آخرین باغچهٔ سالم آمده‌اند.\n\nتنها مدافع باغچه، شلغمِ جنگجوست! او باید ۱۰۰ موج حمله را از ۸ اقلیم مختلف دوام بیاورد. هر ۱۰ موج یک باس عظیم از راه می‌رسد: از کدوی غول‌پیکر تا کدوی عظیم‌الجثه در موج آخر!\n\nمپ بی‌نهایت است — هر جای باغچه که بروی، زمین ادامه دارد. فیروزه جمع کن، سلاح‌ها را تا سطح ۴ ارتقا بده و با آیتم درست، تکامل‌شان بده؛ دستیارها بخر و در پایان، افسانهٔ باغچه شو!"
 
-const HELP_TEXT := "• حرکت: کلیدهای WASD یا جهت‌نما (روی گوشی: جوی‌استیک لمسی پایین‌چپ)\n• قابلیت ویژهٔ کاراکتر: کلید Space (روی گوشی: دکمهٔ ⚡ پایین‌راست)\n• مکث: کلید Esc (روی گوشی: دکمهٔ ⏸ بالا)\n• سلاح‌ها خودکار نزدیک‌ترین دشمن را نشانه می‌گیرند — تو فقط زنده بمان!\n• فیروزه‌ها هم XP هستند و هم پول فروشگاه — موش‌ها آن‌ها را می‌دزدند، سریع جمع کن!\n• تکامل سلاح: سلاح سطح ۴ + آیتم مخصوص در فروشگاه → نسخهٔ اسطوره‌ای!\n• هر ۱۰ موج یک باس با الگوهای متفاوت: کوبش، لیزر چرخان، باران شهاب، تلپورت...\n• نخبه‌ها هالهٔ رنگی دارند: سبز=سریع، طلایی=جون زیاد، نارنجی=سوختگی، آبی=سپردار، بنفش=خون‌آشام\n• نخبه‌ها گاهی صندوقچه می‌اندازند: ۲ ارتقای فوری!\n• تار عنکبوت تو را کند می‌کند — از حلقهٔ قرمز هشدار دوری کن!\n• رویدادهای میانهٔ موج: باران فیروزه و دستهٔ نخبه\n• هر ۱۰ موج اقلیم عوض می‌شود: روز، سحر، شب، مه، طوفان، زمستان، جشن، جهنم فلفلی\n• بعد از شکست باس موج ۱۰۰: حالت بی‌پایان باز می‌شود!"
+const HELP_TEXT := "• حرکت (اندروید): اهرم چپ پایین‌صفحه = بالا/پایین، اهرم راست = چپ/راست — با دو انگشت همزمان!\n• حرکت (کامپیوتر): کلیدهای WASD یا جهت‌نما\n• قابلیت ویژه: دکمهٔ ⚡ روی گوشی / کلید Space روی کامپیوتر\n• مکث: دکمهٔ ⏸ روی گوشی / کلید Esc روی کامپیوتر\n• مپ بی‌نهایت است: دوربین همیشه وسط تصویر روی شلغم است و هر جای باغچه که بروی زمین ادامه دارد\n• سلاح‌ها خودکار نزدیک‌ترین دشمن را نشانه می‌گیرند — تو فقط زنده بمان!\n• فیروزه‌ها هم XP هستند و هم پول فروشگاه — امتیازِ اصلی از جمع‌کردن فیروزه‌ها می‌آید! موش‌ها آن‌ها را می‌دزدند، سریع جمع کن\n• تکامل سلاح: سلاح سطح ۴ + آیتم مخصوص در فروشگاه → نسخهٔ اسطوره‌ای!\n• وقتی شلغم مرد: با تماشای یک ویدیوی ۱۰ ثانیه‌ای می‌توانی ادامه بدهی!\n• هر ۱۰ موج یک باس با الگوهای متفاوت: کوبش، لیزر چرخان، باران شهاب، تلپورت...\n• نخبه‌ها هالهٔ رنگی دارند: سبز=سریع، طلایی=جون زیاد، نارنجی=سوختگی، آبی=سپردار، بنفش=خون‌آشام\n• نخبه‌ها گاهی صندوقچه می‌اندازند: ۲ ارتقای فوری!\n• تار عنکبوت تو را کند می‌کند — از حلقهٔ قرمز هشدار دوری کن!\n• ویبرهٔ گوشی در تنظیمات روشن/خاموش می‌شود — موقع ضربه خوردن لرزش واقعی داری\n• رویدادهای میانهٔ موج: باران فیروزه و دستهٔ نخبه\n• هر ۱۰ موج اقلیم عوض می‌شود: روز، سحر، شب، مه، طوفان، زمستان، جشن، جهنم فلفلی\n• بعد از شکست باس موج ۱۰۰: حالت بی‌پایان باز می‌شود!"
 
 var arena: Node2D = null
 var hud: CanvasLayer = null
@@ -21,6 +22,7 @@ var shop_panel: CanvasLayer = null
 var menu_root: Node = null
 var overlay_root: Node = null
 var touch_controls: TouchControls = null
+var revive_panel: CanvasLayer = null
 
 func _notification(what: int) -> void:
         # ذخیرهٔ خودکار ران در هر لحظهٔ خروج — مهم برای اندروید و دسکتاپ
@@ -54,6 +56,8 @@ func _ready() -> void:
                 _testchars()
         elif args.has("--testsave"):
                 _testsave()
+        elif args.has("--testrestart"):
+                _testrestart()
         elif args.has("--testassets"):
                 _testassets()
         elif args.has("--shots"):
@@ -171,7 +175,7 @@ func _show_menu() -> void:
                 best_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
                 right.add_child(best_l)
 
-        var footer := UIKit.label("نسخهٔ ۲.۳ • گودوت ۴ • صداها: Kenney & OpenGameArt (CC0)", 14, Color(0.7, 0.72, 0.78))
+        var footer := UIKit.label("نسخهٔ ۲.۴ • مپ بی‌نهایت • احیا با تبلیغ • صداها: Kenney & OpenGameArt (CC0)", 14, Color(0.7, 0.72, 0.78))
         footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
         right.add_child(footer)
 
@@ -305,9 +309,9 @@ func _show_options_panel() -> void:
                 vol_label.text = "صدا: " + Game.fa_num(int(val * 100)) + "٪")
         v.add_child(vol_slider)
 
-        # لرزش صفحه
+        # لرزش تصویر (دوربین)
         var shake_btn := UIKit.button(
-                "لرزش صفحه: " + ("روشن" if Options.screen_shake else "خاموش"),
+                "لرزش تصویر: " + ("روشن" if Options.screen_shake else "خاموش"),
                 18, UIKit.COL_ACCENT if Options.screen_shake else Color(0.5, 0.55, 0.65))
         shake_btn.custom_minimum_size = Vector2(280, 44)
         shake_btn.pressed.connect(func():
@@ -317,6 +321,20 @@ func _show_options_panel() -> void:
                 _clear_overlay()
                 _show_options_panel())
         v.add_child(shake_btn)
+
+        # ویبرهٔ واقعی گوشی — موقع ضربه خوردن شلغم لرزش فیزیکی دارد
+        var vib_btn := UIKit.button(
+                "ویبرهٔ گوشی: " + ("روشن" if Options.vibration else "خاموش"),
+                18, UIKit.COL_ACCENT if Options.vibration else Color(0.5, 0.55, 0.65))
+        vib_btn.custom_minimum_size = Vector2(280, 44)
+        vib_btn.pressed.connect(func():
+                Options.vibration = not Options.vibration
+                Options.save_options()
+                Options.vibrate(120)   # بازخورد فوری — گوشی واقعاً می‌لرزد
+                Sfx.play("click", -4.0)
+                _clear_overlay()
+                _show_options_panel())
+        v.add_child(vib_btn)
 
         # دکمه بازگشت
         var close_btn := UIKit.button("بازگشت", 20, UIKit.COL_ACCENT)
@@ -576,6 +594,49 @@ func _on_boss_died() -> void:
 
 func _on_player_died() -> void:
         await get_tree().create_timer(1.0).timeout
+        if Game.state != "over":
+                return   # در این فاصله بازی پیروزی/مکث شده
+        # احیا با تماشای تبلیغ — فقط اگر سهمیهٔ این ران باقی مانده باشد
+        if Game.revives_used < Game.MAX_REVIVES_PER_RUN:
+                _show_revive_offer()
+        else:
+                _show_game_over("شلغم به قابلمه رسید...", false)
+
+# ─────────────── احیا با تماشای تبلیغ ───────────────
+func _show_revive_offer() -> void:
+        Sfx.play("siren", -6.0)
+        Game.state = "adbreak"   # نه سیو، نه اسپاون — بازی منجمد
+        get_tree().paused = true
+        revive_panel = ReviveOfferScript.new()
+        add_child(revive_panel)
+        revive_panel.revive_accepted.connect(_do_revive)
+        revive_panel.revive_declined.connect(_on_revive_declined)
+
+func _clear_revive_panel() -> void:
+        if revive_panel != null and is_instance_valid(revive_panel):
+                revive_panel.queue_free()
+        revive_panel = null
+
+func _do_revive() -> void:
+        Game.revives_used += 1
+        _clear_revive_panel()
+        get_tree().paused = false
+        if arena != null and is_instance_valid(arena) and arena.player != null and is_instance_valid(arena.player):
+                var p = arena.player
+                p.revive()
+                # پاک‌سازی اطراف شلغم — نفس تازه بعد از احیا
+                for e in get_tree().get_nodes_in_group("enemies"):
+                        if is_instance_valid(e) and e.alive and e.global_position.distance_to(p.global_position) < 520.0:
+                                e.take_damage(99999.0, false, (e.global_position - p.global_position).normalized() * 320.0, {})
+        Game.state = "playing"
+        if arena != null and is_instance_valid(arena):
+                arena.wave_running = true
+        if hud != null and is_instance_valid(hud):
+                hud.show_banner("شلغم برگشت! ❤ ادامه بده")
+
+func _on_revive_declined() -> void:
+        _clear_revive_panel()
+        get_tree().paused = false
         _show_game_over("شلغم به قابلمه رسید...", false)
 
 # ─────────────── پنل‌های پایان (شیشه‌ای) ───────────────
@@ -585,7 +646,9 @@ func _stats_text() -> String:
                 Game.fa_num(Game.materials), Game.fa_num(Game.weapons.size()), Game.fa_num(Game.combo_best)]
 
 func _end_panel(title: String, title_color: Color, sub: String, win: bool) -> void:
-        var root := _make_overlay(20, true)
+        # نکتهٔ مهم: درخت اینجا paused نیست؛ پس overlay باید ALWAYS باشد
+        # وگرنه دکمه‌ها (دوباره تلاش/منو) هرگز پاسخ نمی‌دهند — باگ «بازی شروع نمی‌شود»
+        var root := _make_overlay(20, false)
         var dim := ColorRect.new()
         dim.color = Color(0, 0, 0, 0.75)
         dim.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -611,7 +674,9 @@ func _end_panel(title: String, title_color: Color, sub: String, win: bool) -> vo
         btns.alignment = BoxContainer.ALIGNMENT_CENTER
         v.add_child(btns)
         var again := UIKit.button("دوباره تلاش کن", 22, UIKit.COL_ACCENT)
-        again.pressed.connect(_start_game)
+        again.pressed.connect(func():
+                _clear_overlay()
+                _start_game())
         btns.add_child(again)
         # ادامهٔ بی‌پایان — فقط در پیروزی
         if win:
@@ -619,7 +684,9 @@ func _end_panel(title: String, title_color: Color, sub: String, win: bool) -> vo
                 endless_btn.pressed.connect(_continue_endless)
                 btns.add_child(endless_btn)
         var to_menu := UIKit.button("منوی اصلی", 22, UIKit.COL_GOLD if not win else UIKit.COL_ACCENT)
-        to_menu.pressed.connect(func(): _clear_overlay(); _show_menu())
+        to_menu.pressed.connect(func():
+                _clear_overlay()
+                _show_menu())
         btns.add_child(to_menu)
 
 func _continue_endless() -> void:
@@ -769,6 +836,77 @@ func _process(_delta: float) -> void:
                         hud.show_boss(false)
 
 # ─────────────── تست خودکار (هدلس) ───────────────
+func _testrestart() -> void:
+        # سناریوی کاربر: بازی → سیو و خروج به منو → شروع بازی جدید → باید موج ۱ شروع شود
+        print("[TESTRESTART] begin")
+        await get_tree().create_timer(0.4).timeout
+        var ok := true
+        # ۱) ران تازه، موج ۳، سپس سیو و خروج به منو (مسیر دقیق دکمه‌ها)
+        _start_game()
+        await get_tree().create_timer(0.6).timeout
+        arena.start_wave(3)
+        await get_tree().create_timer(0.4).timeout
+        Game.state = "paused"
+        Game.save_run()
+        ok = ok and Game.has_run_save()
+        _show_menu()
+        ok = ok and Game.state == "menu"
+        print("[TESTRESTART] saved_and_back_to_menu=", ok)
+        # ۲) شروع بازی جدید از منو — همان مسیر «شروع بازی جدید» → انتخاب کاراکتر
+        _pick_character("turnip", true)
+        await get_tree().create_timer(0.8).timeout
+        var fresh_ok: bool = Game.state == "playing" and Game.wave == 1 and arena.wave_running and not Game.has_run_save()
+        ok = ok and fresh_ok
+        print("[TESTRESTART] new_game_after_save=", fresh_ok, " state=", Game.state, " wave=", Game.wave)
+        # ۳) مرگ اول → پیشنهاد احیا → رد کردن → پنل پایان باید قابل کلیک باشد
+        arena.player.take_hit(99999.0)
+        await get_tree().create_timer(2.6).timeout
+        var offer_ok: bool = revive_panel != null and is_instance_valid(revive_panel) and Game.state == "adbreak"
+        ok = ok and offer_ok
+        print("[TESTRESTART] revive_offer_shown=", offer_ok, " state=", Game.state)
+        if offer_ok:
+                revive_panel.revive_declined.emit()
+                await get_tree().create_timer(0.6).timeout
+        var overlay_always: bool = overlay_root != null and is_instance_valid(overlay_root) \
+                and overlay_root.process_mode == Node.PROCESS_MODE_ALWAYS \
+                and Game.state == "over"
+        ok = ok and overlay_always
+        print("[TESTRESTART] gameover_overlay_clickable=", overlay_always, " state=", Game.state)
+        # ۴) ران جدید — قبول احیا با تماشای تبلیغ → مرگ دوم در همان ران → پایان مستقیم
+        _clear_overlay()
+        _start_game()
+        await get_tree().create_timer(0.6).timeout
+        arena.player.take_hit(99999.0)
+        await get_tree().create_timer(2.6).timeout
+        var offer2: bool = revive_panel != null and is_instance_valid(revive_panel) and Game.state == "adbreak"
+        ok = ok and offer2
+        print("[TESTRESTART] second_run_revive_offer=", offer2)
+        if offer2:
+                # شبیه‌سازی پایان تماشای تبلیغ ۱۰ ثانیه‌ای و فشردن دکمهٔ پاداش
+                revive_panel._finished = true
+                revive_panel._on_claim()
+                await get_tree().create_timer(1.0).timeout
+                var revived: bool = Game.state == "playing" and not arena.player.dead \
+                        and Game.hp > 0.0 and Game.revives_used == 1
+                ok = ok and revived
+                print("[TESTRESTART] revived_after_ad=", revived, " hp=", Game.hp)
+                # مرگ دوم در همان ران — سهمیهٔ احیا تمام شده → پنل پایان مستقیم
+                arena.player.invuln = 0.0   # پرش از مصونیت ۳ ثانیه‌ای احیا (فقط در تست)
+                arena.player.take_hit(99999.0)
+                await get_tree().create_timer(2.6).timeout
+                var direct_over: bool = Game.state == "over" and revive_panel == null \
+                        and overlay_root != null and is_instance_valid(overlay_root)
+                ok = ok and direct_over
+                print("[TESTRESTART] second_death_direct_gameover=", direct_over)
+        # پاک‌سازی
+        _clear_overlay()
+        _clear_gameplay()
+        Game.clear_run_save()
+        Game.char_id = "turnip"
+        Game.new_run()
+        print("[TESTRESTART] ", "TESTRESTART_OK" if ok else "TESTRESTART_FAIL")
+        get_tree().quit(0 if ok else 1)
+
 func _smoketest() -> void:
         print("[SMOKE] begin")
         await get_tree().create_timer(0.4).timeout
@@ -914,10 +1052,10 @@ func _testsave() -> void:
         print("[TESTSAVE] begin")
         await get_tree().create_timer(0.4).timeout
         var ok := true
-        # ۱) شروع ران با بادمجان، رفتن به موج ۷ و وضعیت متمایز
+        # ۱) شروع ران، رفتن به موج ۷ و وضعیت متمایز
         _clear_gameplay()
         Game.clear_run_save()
-        Game.char_id = "eggplant"
+        Game.char_id = "turnip"
         Game.new_run()
         Options.apply_difficulty()
         _build_run_scene()
@@ -941,7 +1079,7 @@ func _testsave() -> void:
         var loaded := Game.load_run()
         ok = ok and loaded
         var wave_ok := Game.wave == 7
-        var char_ok := Game.char_id == "eggplant"
+        var char_ok := Game.char_id == "turnip"
         var mats_ok := Game.materials == mats_expected
         var w_ok := false
         for w in Game.weapons:
@@ -1020,13 +1158,13 @@ func _shots() -> void:
         for i in 6:
                 arena.spawn_enemy("worm", arena.player.global_position + Vector2(180.0 + i * 40.0, randf_range(-120, 120)))
         await get_tree().create_timer(1.0).timeout
-        # نمایش استیک‌های فعال برای اسکرین‌شات
+        # نمایش اهرم‌های فعال برای اسکرین‌شات
         if touch_controls != null and is_instance_valid(touch_controls):
-                touch_controls.knob_left = Vector2(58, -42)
+                touch_controls.knob_left = Vector2(0, -58)
                 touch_controls._left_active = true
-                touch_controls.knob_right = Vector2(-34, 58)
+                touch_controls.knob_right = Vector2(-34, 0)
                 touch_controls._right_active = true
-                TouchControls.move_vec = Vector2(0.5, -0.35).normalized() * 0.6
+                TouchControls.move_vec = Vector2(-0.5, -0.6)
                 await get_tree().create_timer(0.5).timeout
         await _snap(dir + "/03_game.png")
         _pause_game()
@@ -1034,6 +1172,13 @@ func _shots() -> void:
         await _snap(dir + "/04_pause.png")
         _resume()
         await get_tree().create_timer(0.3).timeout
+        # پیش‌نمایش پنل احیا با تماشای تبلیغ
+        _show_revive_offer()
+        await get_tree().create_timer(1.2).timeout
+        await _snap(dir + "/06_revive.png")
+        _clear_revive_panel()
+        get_tree().paused = false
+        Game.state = "playing"
         Game.add_materials(300)
         arena.force_wave_end()
         for i in 10:
