@@ -1039,7 +1039,7 @@ func _die() -> void:
         Game.kills += 1
         Game.add_combo(1)
         # امتیاز — کشتن دشمن (نخبه و باس بیشتر)
-        Game.add_score(60 if is_boss else (8 if elite else 2))
+        Game.add_score(40 if is_boss else (6 if elite else 1))
         var combo_bonus := Game.combo_bonus()
         if combo_bonus > 0:
                 Game.add_materials(combo_bonus)
@@ -1066,7 +1066,15 @@ func _die() -> void:
                                 child.speed = speed * 1.15
                                 child.dmg = dmg * 0.6
         # دراپ‌ها — باس‌ها بخشنده‌تر
-        var drops := 2 if elite else (1 + (1 if randf() < Game.stat("luck") * 0.01 else 0))
+        # فیروزه فقط با شانس ~۶۲٪ — هر دشمن لزوماً فیروزه نمی‌اندازد
+        var drops := 0
+        if elite:
+                drops = 2
+        else:
+                if randf() < 0.62:
+                        drops = 1
+                if randf() < Game.stat("luck") * 0.01:
+                        drops += 1
         if is_boss:
                 drops = 10 + int(Game.wave / 10.0) * 8
         for i in drops:

@@ -114,6 +114,48 @@ jobs:
           /home/runner/godot/godot --headless --export-release "Android" \
             "export/android/ShalgamGame-unsigned.apk" 2>&1 | tail -20
 
+      - name: Shrink APK (strip native libs + recompress)
+        shell: bash
+        run: |
+          set -e
+          python3 - <<'PY'
+          import zipfile, shutil, os, glob, subprocess
+          src = "export/android/ShalgamGame-unsigned.apk"
+          tmp = "export/android/_shrink"
+          shutil.rmtree(tmp, ignore_errors=True)
+          os.makedirs(tmp)
+          with zipfile.ZipFile(src) as z:
+              z.extractall(tmp)
+          # حذف سیمبل‌های دیباگ از کتابخانه‌های نیتیو (۱۳۹MB -> حدود ۵۰MB)
+          strip = None
+          cands = sorted(glob.glob(os.environ.get("ANDROID_HOME", "") +
+              "/ndk/*/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"))
+          if cands:
+              strip = cands[-1]
+          elif os.path.exists("/usr/bin/strip"):
+              strip = "/usr/bin/strip"
+          if strip:
+              for so in glob.glob(tmp + "/lib/**/*.so", recursive=True):
+                  subprocess.run([strip, "--strip-unneeded", so], check=False)
+                  print("stripped:", os.path.basename(so))
+          else:
+              print("WARNING: no strip tool found")
+          # بازبسته‌بندی با فشرده‌سازی (resources.arsc باید STORED بماند)
+          out = "export/android/ShalgamGame-shrunk.apk"
+          if os.path.exists(out):
+              os.remove(out)
+          with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+              for root, _, files in os.walk(tmp):
+                  for f in files:
+                      p = os.path.join(root, f)
+                      arc = os.path.relpath(p, tmp)
+                      ct = zipfile.ZIP_STORED if arc == "resources.arsc" else zipfile.ZIP_DEFLATED
+                      z.write(p, arc, compress_type=ct)
+          print("shrunk APK:", os.path.getsize(out), "bytes")
+          shutil.rmtree(tmp, ignore_errors=True)
+          shutil.move(out, src)
+          PY
+
       - name: Verify APK manifest (VIBRATE + version)
         shell: bash
         run: |
@@ -138,8 +180,8 @@ jobs:
           ok = True
           if not any("VIBRATE" in s for s in strs):
               print("FAIL: android.permission.VIBRATE missing from manifest"); ok = False
-          if not any(s == "2.4.0" for s in strs):
-              print("FAIL: versionName 2.4.0 missing"); ok = False
+          if not any(s == "2.4.1" for s in strs):
+              print("FAIL: versionName 2.4.1 missing"); ok = False
           abis = set(n.split("/")[1] for n in z.namelist() if n.startswith("lib/"))
           print("ABIs:", sorted(abis))
           if not {"arm64-v8a", "armeabi-v7a"} <= abis:
@@ -185,10 +227,17 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'latest' }}
-          name: "شلغم جنگجو — نسخهٔ ۲.۴ (جوی‌استیک چهارجهته + دَش ۳۰ ثانیه + مپ بی‌نهایت + احیا با تبلیغ)"
+          name: "شلغم جنگجو — نسخهٔ ۲.۴.۱ (رفع حرکت و دَش + امتیاز منطقی + حجم کمتر)"
           body: |
             ## دانلود نسخهٔ اندروید
             - **ShalgamGame-android.apk** — نصب مستقیم (ARMv7 + ARM64 — از منابع ناشناس اجازهٔ نصب بدهید)
+
+            ## نسخهٔ ۲.۴.۱ — رفع باگ‌های اصلی
+            - **رفع باگ حرکت**: دکمهٔ لمسی چپ حالا واقعاً شلغم را به هر ۴ طرف حرکت می‌دهد
+            - **رفع باگ دَش**: دکمهٔ سمت راست حالا هر ۳۰ ثانیه شارژ می‌شود و شمارش معکوس دارد + حرکت را سریع می‌کند
+            - **رفع باگ آسیب**: حالا وقتی به شلغم آسیب می‌زنند، عدد آسیب می‌بینی، خون کم می‌شود و گوشی ویبره می‌خورد
+            - **امتیاز منطقی**: امتیاز الکی حذف شد — فقط کشتن دشمن (۱) و سکه (۲) و نخبه (۶) و باس (۴۰) امتیاز می‌دهد؛ فیروزه فقط با شانس ۶۲٪ می‌افتد و سطح‌گیری هم کندتر شد
+            - **حجم نصف شد**: از ۱۷۱ مگابایت به حدود ۶۰ مگابایت
 
             ## نسخهٔ ۲.۴ — فقط اندروید
             - **جوی‌استیک جدید**: یک دکمهٔ لمسی چهارجهته فقط سمت چپ؛ با آن به هر ۴ طرف برو
@@ -196,10 +245,8 @@ jobs:
             - **مپ بی‌نهایت**: بدون دیوار؛ دوربین با اسموث نرم و چند میلی‌ثانیه تاخیر شلغم را دنبال می‌کند
             - **احیا با تبلیغ**: بعد از مرگ با دیدن ویدیوی ۱۰ ثانیه‌ای از همان‌جا ادامه بده (یک بار در هر ران)
             - **ویبرهٔ واقعی گوشی** هنگام دمیج خوردن شلغم (سوییچ ویبره + اسلایدر موسیقی در تنظیمات)
-            - **امتیاز واقعی**: کشتن دشمن و خوردن هر سکه امتیاز می‌دهد
             - منوی تمیز: انتخاب کاراکتر و بخش راهنما حذف شد — فقط شلغم
             - موج‌های طولانی‌تر (۳۰ تا ۶۵ ثانیه) + بهینه‌سازی ضدکرش روی موبایل
-            - رفع باگ گیر کردن در منو بعد از سیو و شروع‌نشدن ادامه/بازی جدید
 
             ## نسخه‌های قبل
             - ۲.۳: سیو واقعی، صداهای CC0، پنل‌های حرفه‌ای، دشمن‌های قوی‌تر

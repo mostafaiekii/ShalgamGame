@@ -642,8 +642,8 @@ func spend_materials(n: int) -> bool:
         return true
 
 func xp_needed() -> int:
-        # منحنی برای ۱۰۰ موج — سطح‌گیری تند در ابتدا، آرام در پایان
-        return 5 + level * 3 + int(pow(float(level), 1.6))
+        # منحنی کندتر — سطح‌گیری الکی نمی‌شود؛ هر سطح ارزش واقعی دارد
+        return 8 + level * 5 + int(pow(float(level), 1.9))
 
 func add_xp(n: int) -> void:
         xp += n

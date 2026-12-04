@@ -121,10 +121,6 @@ func _physics_process(delta: float) -> void:
                 input.y -= 1
         if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
                 input.y += 1
-        # جوی‌استیک لمسی — اولویت با لمس (روی موبایل کیبورد نداریم)
-        var tc = get_tree().get_first_node_in_group("touch_controls")
-        if tc != null and is_instance_valid(tc) and tc.move_vector.length_squared() > 0.02:
-                input = tc.move_vector.limit_length(1.0)
         input = input.normalized()
         # جوی‌استیک لمسی (چپ) — بردار حرکت چهارجهته
         if TouchControls.move_vec.length() > 0.05:

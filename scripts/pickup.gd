@@ -62,7 +62,7 @@ func _collect(player: Node2D) -> void:
         if kind == "material":
                 Game.add_materials(1)
                 Game.add_xp(1)
-                Game.add_score(5)   # خوردن سکه = امتیاز (بدون اقدام، امتیازی نیست)
+                Game.add_score(2)   # خوردن سکه = امتیاز کم — امتیاز اصلی کشتن دشمن است
                 Sfx.play("pickup", -8.0, 0.2)
         elif kind == "chest":
                 _open_chest(player)
