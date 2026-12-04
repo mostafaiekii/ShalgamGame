@@ -341,8 +341,10 @@ func _update_ability_ui() -> void:
                 return
         var cd_ratio: float = clampf(player.ability_cd / player.ability_cd_max, 0.0, 1.0)
         ability_bar.value = 1.0 - cd_ratio
+        # روی دستگاه لمسی راهنمای دکمهٔ ⚡ نشان بده نه Space
+        var key_hint := "⚡" if get_tree().get_first_node_in_group("touch_controls") != null else "(Space)"
         if cd_ratio <= 0.0:
-                ability_label.text = aname + " — آماده! (Space)"
+                ability_label.text = aname + " — آماده! " + key_hint
                 ability_label.add_theme_color_override("font_color", UIKit.COL_GOLD)
         else:
                 ability_label.text = aname + " — " + Game.fa_num(int(ceil(player.ability_cd))) + " ثانیه"

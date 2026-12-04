@@ -92,10 +92,7 @@ jobs:
           if [ "${{ matrix.name }}" = "android" ]; then OUT="ShalgamGame-unsigned.apk"; fi
           /home/runner/godot/godot --headless --export-release "${{ matrix.preset }}" \
             "export/${{ matrix.name }}/$OUT" 2>&1 | tail -3
-          # تزریق جوی‌استیک لمسی و دکمهٔ قابلیت در نسخهٔ وب
-          if [ "${{ matrix.name }}" = "web" ]; then
-            python3 inject_joystick.py export/web/index.html
-          fi
+          # کنترل لمسی (جوی‌استیک/قابلیت/مکث) حالا داخل خود بازی است — scripts/touch_controls.gd
 
       - name: Sign Android APK
         if: matrix.name == 'android'
@@ -155,13 +152,18 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'latest' }}
-          name: "شلغم جنگجو — نسخهٔ ۲.۱ (۱۰۰ موج + اپ اندروید)"
+          name: "شلغم جنگجو — نسخهٔ ۲.۲ (کنترل لمسی اندروید)"
           body: |
             ## دانلود نسخهٔ اپ
             - **ShalgamGame-android.apk** — اندروید (نصب مستقیم — از منابع ناشناس اجازهٔ نصب بدهید)
             - **ShalgamGame-windows.zip** — ویندوز (اکس‌کیوتیو مستقل)
             - **ShalgamGame-linux.zip** — لینوکس
-            - **ShalgamGame-web.zip** — نسخهٔ مرورگر (یا همان‌جا بازی کن: GitHub Pages)
+            - **ShalgamGame-web.zip** — نسخهٔ مرورگر
+            ## نسخهٔ ۲.۲
+            - کنترل لمسی کامل داخل بازی: جوی‌استیک + دکمهٔ ⚡ قابلیت + دکمهٔ ⏸ مکث
+            - انتخاب کاراکتر با یک ضربه — ضربه روی کاراکتر یعنی شروع فوری بازی
+            - دکمهٔ Back اندروید دیگر اپ را نمی‌بندد؛ مکث می‌کند
+            - رندر OpenGL ES برای سازگاری با همهٔ گوشی‌ها
             ## نسخهٔ ۲.۱
             - اپ اندروید (ARMv7 + ARM64) با آیکون اختصاصی
             ## نسخهٔ ۲.۰

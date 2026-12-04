@@ -10,6 +10,7 @@ var locked: Array = [false, false, false, false]
 var cards_box: HBoxContainer
 var mats_label: Label
 var reroll_btn: Button
+var next_btn: Button
 var slots_label: Label
 var wave_done_label: Label
 
@@ -57,6 +58,7 @@ func _ready() -> void:
         var next_btn := UIKit.button("موج بعدی ←", 24, UIKit.COL_ACCENT)
         next_btn.pressed.connect(_on_next)
         footer.add_child(next_btn)
+        self.next_btn = next_btn
 
 func open() -> void:
         Game.state = "shop"

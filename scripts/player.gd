@@ -116,6 +116,10 @@ func _physics_process(delta: float) -> void:
                 input.y -= 1
         if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
                 input.y += 1
+        # جوی‌استیک لمسی — اولویت با لمس (روی موبایل کیبورد نداریم)
+        var tc = get_tree().get_first_node_in_group("touch_controls")
+        if tc != null and is_instance_valid(tc) and tc.move_vector.length_squared() > 0.02:
+                input = tc.move_vector.limit_length(1.0)
         input = input.normalized()
         # کندی تار
         if slow_t > 0.0:
@@ -152,6 +156,9 @@ func _update_ability(delta: float) -> void:
                         FX.shockwave(arena.fx_layer if arena != null and is_instance_valid(arena) else self,
                                 global_position, 44.0, Color(1.0, 0.85, 0.4, 0.5), 0.25)
         var pressed := Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_E) or Input.is_key_pressed(KEY_SHIFT)
+        var tc = get_tree().get_first_node_in_group("touch_controls")
+        if tc != null and is_instance_valid(tc) and tc.ability_held:
+                pressed = true
         if pressed and ability_cd <= 0.0 and not dead:
                 _use_ability()
 
