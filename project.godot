@@ -18,6 +18,7 @@ config/name="شلغم جنگجو - Shalgam Survivors"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.4")
 config/icon="res://icon.svg"
+# دکمهٔ Back اندروید اپ را نابینا نمی‌بندد؛ در main مدیریت می‌شود (مکث/خروج امن)
 config/quit_on_go_back=false
 
 [autoload]
@@ -32,8 +33,17 @@ Options="*res://scripts/options.gd"
 window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+# روی گوشی افقی (دو طرفه) — بازی برای لنداسکیپ طراحی شده
+window/handheld/orientation=4
+
+[input_devices]
+
+pointing/emulate_mouse_from_touch=true
 
 [rendering]
 
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
 environment/defaults/default_clear_color=Color(0.09, 0.105, 0.095, 1)

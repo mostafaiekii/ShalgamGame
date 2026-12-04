@@ -8,10 +8,11 @@ const ArenaScript := preload("res://scripts/arena.gd")
 const HudScript := preload("res://scripts/hud.gd")
 const LevelUpScript := preload("res://scripts/level_up.gd")
 const ShopScript := preload("res://scripts/shop.gd")
+const TouchControlsScript := preload("res://scripts/touch_controls.gd")
 
 const STORY_TEXT := "باغچهٔ مادربزرگ زیر محاصرهٔ بی‌رحم‌ترین آفت‌های ایران است! کرم‌ها، قارچ‌های خشمگین، هویج‌های کمان‌دار، موش‌های دزد، ملخ‌ها و عنکبوت‌های تارباف برای تصرف آخرین باغچهٔ سالم آمده‌اند.\n\nشلغمِ جنگجو به‌همراه دوست‌هایش — کاهو نینجا و بادمجان رزمی — ۱۰۰ موج حمله را از ۸ اقلیم مختلف دوام می‌آورند. هر ۱۰ موج یک باس عظیم از راه می‌رسد: از کدوی غول‌پیکر تا کدوی عظیم‌الجثه در موج آخر!\n\nفیروزه جمع کن، سلاح‌ها را تا سطح ۴ ارتقا بده و با آیتم درست، تکامل‌شان بده؛ دستیارها بخر و در پایان، افسانهٔ باغچه شو!"
 
-const HELP_TEXT := "• حرکت: کلیدهای WASD یا جهت‌نما (روی گوشی: جوی‌استیک لمسی)\n• قابلیت ویژهٔ کاراکتر: کلید Space (شلغم‌نوش/جهش/کوبش)\n• سلاح‌ها خودکار نزدیک‌ترین دشمن را نشانه می‌گیرند — تو فقط زنده بمان!\n• فیروزه‌ها هم XP هستند و هم پول فروشگاه — موش‌ها آن‌ها را می‌دزدند، سریع جمع کن!\n• تکامل سلاح: سلاح سطح ۴ + آیتم مخصوص در فروشگاه → نسخهٔ اسطوره‌ای!\n• هر ۱۰ موج یک باس با الگوهای متفاوت: کوبش، لیزر چرخان، باران شهاب، تلپورت...\n• نخبه‌ها هالهٔ رنگی دارند: سبز=سریع، طلایی=جون زیاد، نارنجی=سوختگی، آبی=سپردار، بنفش=خون‌آشام\n• نخبه‌ها گاهی صندوقچه می‌اندازند: ۲ ارتقای فوری!\n• تار عنکبوت تو را کند می‌کند — از حلقهٔ قرمز هشدار دوری کن!\n• رویدادهای میانهٔ موج: باران فیروزه و دستهٔ نخبه\n• هر ۱۰ موج اقلیم عوض می‌شود: روز، سحر، شب، مه، طوفان، زمستان، جشن، جهنم فلفلی\n• بعد از شکست باس موج ۱۰۰: حالت بی‌پایان باز می‌شود!"
+const HELP_TEXT := "• حرکت: کلیدهای WASD یا جهت‌نما (روی گوشی: جوی‌استیک لمسی پایین‌چپ)\n• قابلیت ویژهٔ کاراکتر: کلید Space (روی گوشی: دکمهٔ ⚡ پایین‌راست)\n• مکث: کلید Esc (روی گوشی: دکمهٔ ⏸ بالا)\n• سلاح‌ها خودکار نزدیک‌ترین دشمن را نشانه می‌گیرند — تو فقط زنده بمان!\n• فیروزه‌ها هم XP هستند و هم پول فروشگاه — موش‌ها آن‌ها را می‌دزدند، سریع جمع کن!\n• تکامل سلاح: سلاح سطح ۴ + آیتم مخصوص در فروشگاه → نسخهٔ اسطوره‌ای!\n• هر ۱۰ موج یک باس با الگوهای متفاوت: کوبش، لیزر چرخان، باران شهاب، تلپورت...\n• نخبه‌ها هالهٔ رنگی دارند: سبز=سریع، طلایی=جون زیاد، نارنجی=سوختگی، آبی=سپردار، بنفش=خون‌آشام\n• نخبه‌ها گاهی صندوقچه می‌اندازند: ۲ ارتقای فوری!\n• تار عنکبوت تو را کند می‌کند — از حلقهٔ قرمز هشدار دوری کن!\n• رویدادهای میانهٔ موج: باران فیروزه و دستهٔ نخبه\n• هر ۱۰ موج اقلیم عوض می‌شود: روز، سحر، شب، مه، طوفان، زمستان، جشن، جهنم فلفلی\n• بعد از شکست باس موج ۱۰۰: حالت بی‌پایان باز می‌شود!"
 
 var arena: Node2D = null
 var hud: CanvasLayer = null
@@ -42,6 +43,8 @@ func _ready() -> void:
         Game.char_id = str(Game.meta.get("char_id", "turnip"))
         Game.new_run()
         _show_menu()
+        # دکمهٔ Back اندروید — به‌جای بستن ناگهانی، مکث/خروج امن
+        get_window().go_back_requested.connect(_on_go_back)
         var args := OS.get_cmdline_user_args()
         if args.has("--smoketest"):
                 _smoketest()
@@ -55,6 +58,12 @@ func _ready() -> void:
                 _testassets()
         elif args.has("--shots"):
                 _shots()
+
+# آیا دستگاه لمسی دارد؟ (اندروید/iOS/مرورگر موبایل)
+func _has_touch() -> bool:
+        return OS.has_feature("mobile") \
+                or OS.has_feature("web_android") or OS.has_feature("web_ios") \
+                or DisplayServer.is_touchscreen_available()
 
 # ─────────────── منوی اصلی شیشه‌ای ───────────────
 func _show_menu() -> void:
@@ -329,11 +338,14 @@ func _show_options_panel() -> void:
         v.add_child(stats_l)
 
 # ─────────────── انتخاب کاراکتر ───────────────
+# موبایل‌دوست: کل کاراکتر قابل ضربه است. اگر از «شروع بازی جدید» آمده باشیم
+# ضربه روی کاراکتر = شروع فوری بازی با همان کاراکتر (یک ضربه، صفر سرگردانی!)
 func _show_char_select(select_only := false) -> void:
         if not select_only:
                 Sfx.play("buy", -4.0)
         else:
                 Sfx.play("click", -4.0)
+        var touch := _has_touch()
         var root := _make_overlay()
         var dim := ColorRect.new()
         dim.color = Color(0, 0, 0, 0.75)
@@ -342,17 +354,27 @@ func _show_char_select(select_only := false) -> void:
         root.add_child(dim)
         var center := CenterContainer.new()
         center.set_anchors_preset(Control.PRESET_FULL_RECT)
+        # فاصله از لبهٔ پایین — ناحیهٔ ژست/نوار ناوبری اندروید را اشغال نکن
+        center.offset_top = 10
+        center.offset_bottom = -46
         root.add_child(center)
         var panel := UIKit.glass_panel(Color(0.12, 0.15, 0.22, 0.92), UIKit.COL_ACCENT, 18, 2)
         center.add_child(panel)
-        var v := UIKit.vbox(14)
+        var v := UIKit.vbox(12)
         panel.add_child(v)
-        var t := UIKit.title_label("کاراکترت را انتخاب کن", 44)
+        var t := UIKit.title_label("کاراکترت را انتخاب کن", 40)
         v.add_child(t)
-        var sub := UIKit.label("قابلیت ویژهٔ هر کاراکتر با کلید Space فعال می‌شود", 17, Color(0.8, 0.82, 0.86))
+        var sub_txt := ""
+        if touch:
+                sub_txt = "روی هر کاراکتر ضربه بزنی، همو بازی شروع می‌شود" if not select_only \
+                        else "روی کاراکتر ضربه بزن تا انتخاب شود"
+        else:
+                sub_txt = "برای شروع، کاراکتر را انتخاب کن" if not select_only \
+                        else "قابلیت ویژه با کلید Space فعال می‌شود"
+        var sub := UIKit.label(sub_txt, 17, Color(0.8, 0.82, 0.86))
         sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
         v.add_child(sub)
-        var cards := UIKit.hbox(18)
+        var cards := UIKit.hbox(16)
         cards.alignment = BoxContainer.ALIGNMENT_CENTER
         v.add_child(cards)
         for cid in Game.CHARS:
@@ -364,11 +386,11 @@ func _show_char_select(select_only := false) -> void:
                 card.add_child(cv)
                 var img := TextureRect.new()
                 img.texture = load(cdef["sprite"])
-                img.custom_minimum_size = Vector2(0, 110)
+                img.custom_minimum_size = Vector2(0, 96)
                 img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
                 img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
                 cv.add_child(img)
-                var nm := UIKit.label(cdef["name"], 22, UIKit.COL_GOLD, true)
+                var nm := UIKit.label(cdef["name"], 21, UIKit.COL_GOLD, true)
                 nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
                 cv.add_child(nm)
                 var ttl := UIKit.label(cdef["title"], 13, accent, true)
@@ -382,23 +404,25 @@ func _show_char_select(select_only := false) -> void:
                 ab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
                 ab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
                 cv.add_child(ab)
-                cv.add_child(UIKit.spacer(false))
+                # کل کارت لمس‌پذیر — دکمهٔ شفاف روی کل کارت (ضربه روی کارت = انتخاب و شروع)
+                var pick := Button.new()
+                pick.set_anchors_preset(Control.PRESET_FULL_RECT)
+                pick.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+                for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+                        pick.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+                var _cid: String = cid
+                # select_only=false یعنی از «شروع بازی جدید» آمده‌ایم → ضربه روی کارت = شروع فوری
+                pick.pressed.connect(func(): _pick_character(_cid, not select_only))
+                card.add_child(pick)
+                # دکمهٔ نمایان «انتخاب و شروع» — در کنار ضربهٔ کل کارت
                 var sel_btn := UIKit.button("انتخاب و شروع", 16, UIKit.COL_GOLD if cid != Game.char_id else UIKit.COL_ACCENT)
                 sel_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-                var _cid: String = cid
-                sel_btn.pressed.connect(func():
-                        # انتخاب و شروع فوری با همین کاراکتر — بدون مرحلهٔ اضافه
-                        Game.char_id = _cid
-                        Game.meta["char_id"] = _cid
-                        Game.save_meta()
-                        Sfx.play("buy", 0.0)
-                        _clear_overlay()
-                        _start_game())
+                sel_btn.pressed.connect(func(): _pick_character(_cid, not select_only))
                 cv.add_child(sel_btn)
-        # دکمه شروع مستقیم از پنل کاراکتر
+        # دکمهٔ شروع با کاراکتر فعلی (برای کسانی که فقط «شروع» می‌خواهند)
         if not select_only:
-                var start_now := UIKit.button("با این کاراکتر شروع کن", 20, UIKit.COL_GOLD)
-                start_now.custom_minimum_size = Vector2(280, 52)
+                var start_now := UIKit.button("با کاراکتر فعلی شروع کن: " + Game.CHARS[Game.char_id]["name"], 17, UIKit.COL_GOLD)
+                start_now.custom_minimum_size = Vector2(280, 50)
                 start_now.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
                 start_now.pressed.connect(func():
                         _clear_overlay()
@@ -408,6 +432,19 @@ func _show_char_select(select_only := false) -> void:
         back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
         back.pressed.connect(func(): _clear_overlay(); _show_menu())
         v.add_child(back)
+
+# انتخاب کاراکتر — و اگر از جریان «شروع بازی جدید» آمده باشیم، شروع فوری
+func _pick_character(cid: String, start_now: bool) -> void:
+        Game.char_id = cid
+        Game.meta["char_id"] = cid
+        Game.save_meta()
+        Sfx.play("buy", 0.0)
+        if start_now:
+                _clear_overlay()
+                _start_game()
+        else:
+                _clear_overlay()
+                _show_menu()
 
 # ─────────────── شروع/چرخهٔ بازی ───────────────
 func _start_game() -> void:
@@ -643,10 +680,21 @@ func _show_game_over(reason: String, boss_survived := false) -> void:
 # ─────────────── مکث ───────────────
 func _unhandled_input(event: InputEvent) -> void:
         if event.is_action_pressed("ui_cancel"):
-                if Game.state == "playing" and arena != null:
-                        _pause_game()
-                elif Game.state == "paused":
-                        _resume()
+                _toggle_pause()
+
+# دکمهٔ Back اندروید — خروج ناگهانی نیست؛ مثل Esc رفتار می‌کند
+func _on_go_back() -> void:
+        if Game.state == "menu":
+                # در منو، دکمهٔ برگشت یعنی خروج از برنامه
+                get_tree().quit()
+        else:
+                _toggle_pause()
+
+func _toggle_pause() -> void:
+        if Game.state == "playing" and arena != null:
+                _pause_game()
+        elif Game.state == "paused":
+                _resume()
 
 func _pause_game() -> void:
         Game.state = "paused"
@@ -655,10 +703,11 @@ func _pause_game() -> void:
 
 func _setup_touch_controls() -> void:
         # جوی‌استیک دوقلو لمسی — فقط روی دستگاه‌های لمسی
-        TouchControls.enabled = DisplayServer.is_touchscreen_available() or OS.has_feature("web") or OS.get_cmdline_user_args().has("--touchsim")
+        TouchControls.enabled = _has_touch() or OS.get_cmdline_user_args().has("--touchsim")
         if not TouchControls.enabled:
                 return
-        touch_controls = TouchControls.new()
+        touch_controls = TouchControlsScript.new()
+        touch_controls.add_to_group("touch_controls")
         touch_controls.pause_requested.connect(func():
                 if Game.state == "playing":
                         Sfx.play("click", -6.0)
