@@ -84,6 +84,13 @@ jobs:
         shell: bash
         run: set -o pipefail; /home/runner/godot/godot --headless --import 2>&1 | tail -2
 
+      - name: Set up JDK 17 (gradle 8.2 compatibility)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: 'gradle'
+
       - name: Configure Android SDK paths
         shell: bash
         run: |
