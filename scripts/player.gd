@@ -117,6 +117,9 @@ func _physics_process(delta: float) -> void:
         if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
                 input.y += 1
         input = input.normalized()
+        # جوی‌استیک لمسی دوقلو — جمع بردارهای هر دو استیک (چپ/راست)
+        if TouchControls.move_vec.length() > 0.05:
+                input = (input + TouchControls.move_vec).limit_length(1.0)
         # کندی تار
         if slow_t > 0.0:
                 slow_t -= delta

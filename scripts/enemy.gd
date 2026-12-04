@@ -110,14 +110,14 @@ func setup(type: String, wave: int, is_elite := false) -> void:
         if is_boss:
                 _setup_boss(wave)
                 return
-        # اصلاح‌گر موج + ضریب سختی بازی
+        # اصلاح‌گر موج + ضریب سختی بازی — دشمنان قوی‌تر (۳.۰ رشد جون در هر موج)
         var mod_def: Dictionary = WaveMod.get_def(WaveMod.for_wave(wave))
-        var hp_mul := (1.0 + 0.20 * (wave - 1)) * float(mod_def["hp_mul"]) * Game.difficulty
-        var dmg_mul := (1.0 + 0.08 * (wave - 1)) * Game.difficulty
-        max_hp = edef["hp"] * hp_mul * (1.8 if elite else 1.0)
+        var hp_mul := (1.0 + 0.30 * (wave - 1)) * float(mod_def["hp_mul"]) * Game.difficulty
+        var dmg_mul := (1.0 + 0.13 * (wave - 1)) * Game.difficulty
+        max_hp = edef["hp"] * hp_mul * (2.1 if elite else 1.0)
         hp = max_hp
-        dmg = edef["dmg"] * dmg_mul * (1.5 if elite else 1.0)
-        speed = edef["speed"] * (1.0 + 0.006 * wave) * float(mod_def.get("speed_mul", 1.0))
+        dmg = edef["dmg"] * dmg_mul * (1.7 if elite else 1.0)
+        speed = edef["speed"] * (1.0 + 0.009 * wave) * float(mod_def.get("speed_mul", 1.0))
         radius = edef["radius"]
         # افزودن نخبه — هر نخبه یک ویژگی تصادفی می‌گیره
         if elite:

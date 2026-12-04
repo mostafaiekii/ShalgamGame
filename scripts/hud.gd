@@ -149,11 +149,11 @@ func _ready() -> void:
         combo_v.add_child(combo_bar)
         combo_row.visible = false
 
-        # قابلیت ویژه — بالا راست زیر فیروزه
+        # قابلیت ویژه — بالا راست زیر فیروزه (با فاصله از دکمهٔ مکث لمسی)
         var ability_box := UIKit.vbox(2)
         ability_box.set_anchors_preset(Control.PRESET_TOP_RIGHT)
         ability_box.anchor_left = 1.0; ability_box.anchor_right = 1.0
-        ability_box.offset_left = -190; ability_box.offset_right = -18
+        ability_box.offset_left = -240; ability_box.offset_right = -120
         ability_box.offset_top = 58
         root.add_child(ability_box)
         ability_label = UIKit.label("", 15, UIKit.COL_GOLD, true)
@@ -162,7 +162,7 @@ func _ready() -> void:
         ability_label.add_theme_constant_override("outline_size", 3)
         ability_box.add_child(ability_label)
         ability_bar = UIKit.bar(6, UIKit.COL_GOLD)
-        ability_bar.custom_minimum_size = Vector2(170, 6)
+        ability_bar.custom_minimum_size = Vector2(118, 6)
         ability_bar.max_value = 1.0
         ability_box.add_child(ability_bar)
 
@@ -342,7 +342,9 @@ func _update_ability_ui() -> void:
         var cd_ratio: float = clampf(player.ability_cd / player.ability_cd_max, 0.0, 1.0)
         ability_bar.value = 1.0 - cd_ratio
         if cd_ratio <= 0.0:
-                ability_label.text = aname + " — آماده! (Space)"
+                # روی دستگاه لمسی به دکمهٔ ⚡ اشاره می‌شود نه کلید Space
+                var hint := " ⚡" if TouchControls.enabled else " (Space)"
+                ability_label.text = aname + " — آماده!" + hint
                 ability_label.add_theme_color_override("font_color", UIKit.COL_GOLD)
         else:
                 ability_label.text = aname + " — " + Game.fa_num(int(ceil(player.ability_cd))) + " ثانیه"

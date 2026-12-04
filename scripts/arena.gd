@@ -210,14 +210,14 @@ func _process(delta: float) -> void:
                         boss_ref._boss_timer -= delta * 0.5   # الگوهای باس تندتر در کش
                 _check_events()
         _spawn_t -= delta
-        var interval: float = maxf(0.4, 1.3 - Game.wave * 0.012)
+        var interval: float = maxf(0.35, 1.15 - Game.wave * 0.011)
         var mod_def: Dictionary = WaveMod.get_def(mod_id)
-        var max_alive: int = int(minf(20 + Game.wave * 2, 70) * float(mod_def["count_mul"]))
+        var max_alive: int = int(minf(24 + Game.wave * 2, 95) * float(mod_def["count_mul"]))
         if is_boss_wave:
                 max_alive = int(max_alive * 0.5)
         if _spawn_t <= 0.0 and alive_enemies() < max_alive:
                 _spawn_t = interval * (0.65 if mod_id == WaveMod.ID.SWARM else 1.0)
-                var batch := 1 + int(Game.wave / 12)
+                var batch := 1 + int(Game.wave / 9)
                 var cluster_point := _edge_point(60.0)
                 for i in batch:
                         if mod_id == WaveMod.ID.AMBUSH and randf() < 0.4 and player != null:

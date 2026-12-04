@@ -19,6 +19,18 @@ var level_up_panel: CanvasLayer = null
 var shop_panel: CanvasLayer = null
 var menu_root: Node = null
 var overlay_root: Node = null
+var touch_controls: TouchControls = null
+
+func _notification(what: int) -> void:
+        # ذخیرهٔ خودکار ران در هر لحظهٔ خروج — مهم برای اندروید و دسکتاپ
+        match what:
+                NOTIFICATION_APPLICATION_PAUSED, \
+                NOTIFICATION_APPLICATION_FOCUS_OUT, \
+                NOTIFICATION_WM_CLOSE_REQUEST, \
+                NOTIFICATION_WM_GO_BACK_REQUEST:
+                        Game.save_run()
+                        if what == NOTIFICATION_WM_CLOSE_REQUEST:
+                                get_tree().quit()
 
 func _ready() -> void:
         var theme := Theme.new()
@@ -35,6 +47,14 @@ func _ready() -> void:
                 _smoketest()
         elif args.has("--smokewaves"):
                 _smokewaves()
+        elif args.has("--testchars"):
+                _testchars()
+        elif args.has("--testsave"):
+                _testsave()
+        elif args.has("--testassets"):
+                _testassets()
+        elif args.has("--shots"):
+                _shots()
 
 # ─────────────── منوی اصلی شیشه‌ای ───────────────
 func _show_menu() -> void:
@@ -102,10 +122,11 @@ func _show_menu() -> void:
         sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
         right.add_child(sub)
 
-        # دکمهٔ «ادامه» فقط وقتی سیو ران موجود باشد
-        if Game.has_run_save():
-                var cont_btn := UIKit.button("ادامه بازی", 28, UIKit.COL_GOLD)
-                cont_btn.custom_minimum_size = Vector2(280, 62)
+        # دکمهٔ «ادامه» فقط وقتی سیو ران موجود باشد — با شمارهٔ موج ذخیره‌شده
+        var run_info := Game.run_save_info()
+        if not run_info.is_empty():
+                var cont_btn := UIKit.button("ادامه بازی — موج " + Game.fa_num(int(run_info.get("wave", 1))) + " (" + str(run_info.get("char_name", "")) + ")", 22, UIKit.COL_GOLD)
+                cont_btn.custom_minimum_size = Vector2(300, 62)
                 cont_btn.pressed.connect(_continue_game)
                 right.add_child(cont_btn)
 
@@ -141,7 +162,7 @@ func _show_menu() -> void:
                 best_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
                 right.add_child(best_l)
 
-        var footer := UIKit.label("گودوت ۴ • سبک Brotato • کاراکتر: شلغم", 15, Color(0.7, 0.72, 0.78))
+        var footer := UIKit.label("نسخهٔ ۲.۳ • گودوت ۴ • صداها: Kenney & OpenGameArt (CC0)", 14, Color(0.7, 0.72, 0.78))
         footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
         right.add_child(footer)
 
@@ -337,9 +358,9 @@ func _show_char_select(select_only := false) -> void:
         for cid in Game.CHARS:
                 var cdef: Dictionary = Game.CHARS[cid]
                 var accent := UIKit.COL_ACCENT if cid == Game.char_id else UIKit.COL_BORDER
-                var card := UIKit.glass_card(accent, Vector2(240, 330))
+                var card := UIKit.glass_card(accent, Vector2(245, 385))
                 cards.add_child(card)
-                var cv := UIKit.vbox(6)
+                var cv := UIKit.vbox(5)
                 card.add_child(cv)
                 var img := TextureRect.new()
                 img.texture = load(cdef["sprite"])
@@ -350,28 +371,29 @@ func _show_char_select(select_only := false) -> void:
                 var nm := UIKit.label(cdef["name"], 22, UIKit.COL_GOLD, true)
                 nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
                 cv.add_child(nm)
-                var ttl := UIKit.label(cdef["title"], 14, accent, true)
+                var ttl := UIKit.label(cdef["title"], 13, accent, true)
                 ttl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
                 cv.add_child(ttl)
-                var desc := UIKit.label(cdef["desc"], 13, Color(0.82, 0.84, 0.88))
+                var desc := UIKit.label(cdef["desc"], 12, Color(0.82, 0.84, 0.88))
                 desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
                 desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
                 cv.add_child(desc)
-                var ab := UIKit.label("قابلیت: " + cdef["ability"]["name"] + " — " + cdef["ability"]["desc"], 13, UIKit.COL_ACCENT)
+                var ab := UIKit.label("قابلیت: " + cdef["ability"]["name"] + " — " + cdef["ability"]["desc"], 12, UIKit.COL_ACCENT)
                 ab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
                 ab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
                 cv.add_child(ab)
                 cv.add_child(UIKit.spacer(false))
-                var sel_btn := UIKit.button("انتخاب" if cid != Game.char_id else "انتخاب‌شده ✓", 16, accent)
+                var sel_btn := UIKit.button("انتخاب و شروع", 16, UIKit.COL_GOLD if cid != Game.char_id else UIKit.COL_ACCENT)
                 sel_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
                 var _cid: String = cid
                 sel_btn.pressed.connect(func():
+                        # انتخاب و شروع فوری با همین کاراکتر — بدون مرحلهٔ اضافه
                         Game.char_id = _cid
                         Game.meta["char_id"] = _cid
                         Game.save_meta()
                         Sfx.play("buy", 0.0)
                         _clear_overlay()
-                        _show_menu())
+                        _start_game())
                 cv.add_child(sel_btn)
         # دکمه شروع مستقیم از پنل کاراکتر
         if not select_only:
@@ -398,7 +420,12 @@ func _start_game() -> void:
         Game.clear_run_save()   # شروع تازه = پاک کردن سیو ران قبلی
         Game.new_run()
         Options.apply_difficulty()
+        _build_run_scene()
+        arena.start_wave(1)
+        _setup_touch_controls()
 
+# ساخت صحنهٔ ران (آرنا + HUD + پنل‌ها) — مشترک بین شروع/ادامه/تست
+func _build_run_scene() -> void:
         arena = ArenaScript.new()
         arena.name = "Arena"
         add_child(arena)
@@ -415,7 +442,6 @@ func _start_game() -> void:
         arena.wave_finished.connect(_on_wave_finished)
         arena.player_died.connect(_on_player_died)
         arena.boss_died.connect(_on_boss_died)
-        arena.start_wave(1)
 
 # ادامه از سیو ران
 func _continue_game() -> void:
@@ -425,39 +451,29 @@ func _continue_game() -> void:
                 menu_root = null
         _clear_overlay()
         _clear_gameplay()
+        Options.apply_difficulty()
         if not Game.load_run():
                 # اگه لود نشد، شروع تازه
                 _start_game()
                 return
-        Options.apply_difficulty()
-
-        arena = ArenaScript.new()
-        arena.name = "Arena"
-        add_child(arena)
-        hud = HudScript.new()
-        add_child(hud)
-        level_up_panel = LevelUpScript.new()
-        add_child(level_up_panel)
-        shop_panel = ShopScript.new()
-        add_child(shop_panel)
-        shop_panel.next_wave_requested.connect(_on_next_wave)
-        level_up_panel.all_done.connect(_on_level_ups_done)
-
-        arena.wave_started.connect(_on_wave_started)
-        arena.wave_finished.connect(_on_wave_finished)
-        arena.player_died.connect(_on_player_died)
-        arena.boss_died.connect(_on_boss_died)
-        # شروع از موج ذخیره‌شده
+        get_tree().paused = false
+        _build_run_scene()
+        # شروع از موج ذخیره‌شده — دقیقاً ادامهٔ همان ران
+        if hud != null and is_instance_valid(hud):
+                hud.show_banner("ادامه از موج " + Game.fa_num(Game.wave) + " — " + str(Game.CHARS.get(Game.char_id, Game.CHARS["turnip"])["name"]))
         arena.start_wave(Game.wave)
+        _setup_touch_controls()
 
 func _clear_gameplay() -> void:
-        for n in [arena, hud, level_up_panel, shop_panel]:
+        for n in [arena, hud, level_up_panel, shop_panel, touch_controls]:
                 if n != null and is_instance_valid(n):
                         n.queue_free()
         arena = null
         hud = null
         level_up_panel = null
         shop_panel = null
+        touch_controls = null
+        TouchControls.move_vec = Vector2.ZERO
         get_tree().paused = false
 
 func _on_wave_started(_w: int, _d: float, _biome: int, _mod: int) -> void:
@@ -468,8 +484,12 @@ func _on_wave_started(_w: int, _d: float, _biome: int, _mod: int) -> void:
 func _on_next_wave() -> void:
         if arena != null and is_instance_valid(arena):
                 arena.start_wave(Game.wave + 1)
+        # ذخیرهٔ خودکار هنگام رفتن به موج بعد
+        Game.save_run()
 
 func _on_level_ups_done() -> void:
+        # ذخیرهٔ خودکار پس از انتخاب ارتقاها
+        Game.save_run()
         # اگر لول‌آپ در لحظهٔ پایان موج بود، بعد از انتخاب‌ها فروشگاه باز شود
         var can_shop := Game.wave < Game.MAX_WAVE or Game.endless
         if Game.state == "playing" and arena != null and is_instance_valid(arena) and not arena.wave_running and can_shop:
@@ -479,6 +499,8 @@ func _on_level_ups_done() -> void:
 func _on_wave_finished() -> void:
         if Game.state != "playing":
                 return
+        # ذخیرهٔ خودکار پس از هر موج — ادامه از همین‌جا ممکن است
+        Game.save_run()
         if Game.wave >= Game.MAX_WAVE and not Game.endless:
                 # فقط اگر باس زنده مانده باشد — ولی موج‌های باس تا مرگ باس ادامه دارند
                 _show_game_over("موج آخر تمام شد اما کدو زنده ماند...", true)
@@ -622,11 +644,31 @@ func _show_game_over(reason: String, boss_survived := false) -> void:
 func _unhandled_input(event: InputEvent) -> void:
         if event.is_action_pressed("ui_cancel"):
                 if Game.state == "playing" and arena != null:
-                        Game.state = "paused"
-                        get_tree().paused = true
-                        _show_pause_menu()
+                        _pause_game()
                 elif Game.state == "paused":
                         _resume()
+
+func _pause_game() -> void:
+        Game.state = "paused"
+        get_tree().paused = true
+        _show_pause_menu()
+
+func _setup_touch_controls() -> void:
+        # جوی‌استیک دوقلو لمسی — فقط روی دستگاه‌های لمسی
+        TouchControls.enabled = DisplayServer.is_touchscreen_available() or OS.has_feature("web") or OS.get_cmdline_user_args().has("--touchsim")
+        if not TouchControls.enabled:
+                return
+        touch_controls = TouchControls.new()
+        touch_controls.pause_requested.connect(func():
+                if Game.state == "playing":
+                        Sfx.play("click", -6.0)
+                        _pause_game())
+        touch_controls.ability_requested.connect(func():
+                if arena != null and is_instance_valid(arena) and arena.player != null and is_instance_valid(arena.player):
+                        var p = arena.player
+                        if not p.dead and p.ability_cd <= 0.0:
+                                p._use_ability())
+        add_child(touch_controls)
 
 func _show_pause_menu() -> void:
         var root := _make_overlay(20, true)
@@ -774,3 +816,188 @@ func _smokewaves() -> void:
         else:
                 print("[WAVES] WAVES_TEST_FAIL")
                 get_tree().quit(1)
+
+# ─────────────── تست انتخاب کاراکتر (هدلس) ───────────────
+func _testchars() -> void:
+        print("[TESTCHARS] begin")
+        await get_tree().create_timer(0.4).timeout
+        var all_ok := true
+        for cid in Game.CHARS:
+                _clear_gameplay()
+                Game.clear_run_save()
+                Game.char_id = cid
+                Game.new_run()
+                Options.apply_difficulty()
+                _build_run_scene()
+                arena.start_wave(1)
+                await get_tree().create_timer(1.2).timeout
+                var p = arena.player
+                var sprite_ok: bool = p != null and is_instance_valid(p) and p.sprite != null and p.sprite.texture != null
+                var want_n: int = Game.CHARS[cid]["start"].size()
+                var weapons_ok: bool = Game.weapons.size() == want_n and p.hands.get_child_count() == Game.weapons.size()
+                var sprite_name := ""
+                if sprite_ok:
+                        sprite_name = p.sprite.texture.resource_path.get_file()
+                # تست رزم
+                var kills0 := Game.kills
+                for i in 3:
+                        arena.spawn_enemy("worm", arena.player.global_position + Vector2(90.0 + i * 14.0, 0))
+                await get_tree().create_timer(2.0).timeout
+                var combat_ok := Game.kills > kills0
+                # تست قابلیت ویژه
+                var ability_used := true
+                if not p.dead and p.ability_cd <= 0.0:
+                        p._use_ability()
+                        ability_used = p.ability_cd > 0.0
+                var ok := sprite_ok and weapons_ok and combat_ok and ability_used
+                all_ok = all_ok and ok
+                print("[TESTCHARS] ", cid, " -> sprite=", sprite_ok, "(", sprite_name, ") weapons=", weapons_ok, "(", Game.weapons.size(), "/", want_n, ") combat=", combat_ok, " ability=", ability_used, " => ", "PASS" if ok else "FAIL")
+                _clear_gameplay()
+        # پاک‌سازی سیو تست
+        Game.clear_run_save()
+        Game.char_id = "turnip"
+        Game.new_run()
+        print("[TESTCHARS] ", "TESTCHARS_OK" if all_ok else "TESTCHARS_FAIL")
+        get_tree().quit(0 if all_ok else 1)
+
+# ─────────────── تست سیو/ادامه (هدلس) ───────────────
+func _testsave() -> void:
+        print("[TESTSAVE] begin")
+        await get_tree().create_timer(0.4).timeout
+        var ok := true
+        # ۱) شروع ران با بادمجان، رفتن به موج ۷ و وضعیت متمایز
+        _clear_gameplay()
+        Game.clear_run_save()
+        Game.char_id = "eggplant"
+        Game.new_run()
+        Options.apply_difficulty()
+        _build_run_scene()
+        arena.start_wave(7)
+        await get_tree().create_timer(0.8).timeout
+        var mats_expected := Game.materials + 123
+        Game.add_materials(123)
+        Game.weapons.append({"id": "garlic_bomb", "level": 3})
+        arena.player.build_weapons()
+        Game.add_xp(25)   # برای داشتن pending_levels احتمالی
+        # ۲) مکث و سیو — همان مسیری که کاربر طی می‌کند
+        Game.state = "paused"
+        Game.save_run()
+        var saved := Game.has_run_save()
+        ok = ok and saved
+        var info := Game.run_save_info()
+        print("[TESTSAVE] saved=", saved, " info=", info)
+        # ۳) شبیه‌سازی خروج کامل و اجرای دوباره: ران تازه + لود سیو
+        _clear_gameplay()
+        Game.new_run()
+        var loaded := Game.load_run()
+        ok = ok and loaded
+        var wave_ok := Game.wave == 7
+        var char_ok := Game.char_id == "eggplant"
+        var mats_ok := Game.materials == mats_expected
+        var w_ok := false
+        for w in Game.weapons:
+                if str(w["id"]) == "garlic_bomb" and int(w["level"]) == 3:
+                        w_ok = true
+        ok = ok and wave_ok and char_ok and mats_ok and w_ok
+        print("[TESTSAVE] loaded=", loaded, " wave=", Game.wave, " char=", Game.char_id, " mats=", Game.materials, " weapon_garlic=", w_ok)
+        # ۴) ادامهٔ واقعی از سیو — دقیقاً مسیر دکمهٔ «ادامه»
+        _build_run_scene()
+        arena.start_wave(Game.wave)
+        await get_tree().create_timer(1.0).timeout
+        var playing_ok: bool = Game.state == "playing" and arena.wave_running and Game.wave == 7
+        ok = ok and playing_ok
+        print("[TESTSAVE] resumed_playing=", playing_ok, " state=", Game.state, " wave_running=", arena.wave_running)
+        # پاک‌سازی
+        _clear_gameplay()
+        Game.clear_run_save()
+        Game.char_id = "turnip"
+        Game.new_run()
+        print("[TESTSAVE] ", "TESTSAVE_OK" if ok else "TESTSAVE_FAIL")
+        get_tree().quit(0 if ok else 1)
+
+# ─────────────── تست سلامت همهٔ دارایی‌ها (هدلس) ───────────────
+func _testassets() -> void:
+        var missing: Array = []
+        for wid in Game.WEAPONS:
+                var w: Dictionary = Game.WEAPONS[wid]
+                if w.has("sprite") and not ResourceLoader.exists(str(w["sprite"])):
+                        missing.append("weapon:" + wid + ":" + str(w["sprite"]))
+                if w.has("bullet_sprite") and not ResourceLoader.exists(str(w["bullet_sprite"])):
+                        missing.append("bullet:" + wid + ":" + str(w["bullet_sprite"]))
+                if w.has("sound") and not Sfx.SOUNDS.has(str(w["sound"])):
+                        missing.append("weapon-sound:" + wid + ":" + str(w["sound"]))
+        for eid in Game.ENEMIES:
+                var e: Dictionary = Game.ENEMIES[eid]
+                if e.has("sprite") and not ResourceLoader.exists(str(e["sprite"])):
+                        missing.append("enemy:" + eid + ":" + str(e["sprite"]))
+        for cid in Game.CHARS:
+                if not ResourceLoader.exists(str(Game.CHARS[cid]["sprite"])):
+                        missing.append("char:" + cid + ":" + str(Game.CHARS[cid]["sprite"]))
+        for k in Sfx.SOUNDS:
+                if Sfx.SOUNDS[k] == null:
+                        missing.append("sfx-null:" + k)
+        for m in ["menu", "battle", "boss", "victory", "gameover"]:
+                if not Music.TRACKS.has(m) or Music.TRACKS[m] == null:
+                        missing.append("music:" + m)
+        if missing.size() == 0:
+                print("[TESTASSETS] TESTASSETS_OK — all sprites, sounds and music resolve")
+                get_tree().quit(0)
+        else:
+                for m in missing:
+                        print("[TESTASSETS] MISSING ", m)
+                print("[TESTASSETS] TESTASSETS_FAIL — ", missing.size(), " missing")
+                get_tree().quit(1)
+
+# ─────────────── گرفتن اسکرین‌شات برای بازبینی بصری (نیاز به نمایشگر) ───────────────
+func _shots() -> void:
+        var dir := "/tmp/render_shots"
+        DirAccess.make_dir_recursive_absolute(dir)
+        await get_tree().create_timer(0.6).timeout
+        await _snap(dir + "/01_menu.png")
+        _show_char_select(true)
+        await get_tree().create_timer(0.5).timeout
+        await _snap(dir + "/02_chars.png")
+        _clear_overlay()
+        _start_game()
+        await get_tree().create_timer(1.2).timeout
+        # نمایش اسلحه‌های بازطراحی‌شده در میدان
+        Game.weapons = [
+                {"id": "tomato_shotgun", "level": 2},
+                {"id": "potato_catapult", "level": 2},
+                {"id": "grape_boomerang", "level": 2},
+                {"id": "pomegranate_blaster", "level": 2},
+        ]
+        arena.player.build_weapons()
+        for i in 6:
+                arena.spawn_enemy("worm", arena.player.global_position + Vector2(180.0 + i * 40.0, randf_range(-120, 120)))
+        await get_tree().create_timer(1.0).timeout
+        # نمایش استیک‌های فعال برای اسکرین‌شات
+        if touch_controls != null and is_instance_valid(touch_controls):
+                touch_controls.knob_left = Vector2(58, -42)
+                touch_controls._left_active = true
+                touch_controls.knob_right = Vector2(-34, 58)
+                touch_controls._right_active = true
+                TouchControls.move_vec = Vector2(0.5, -0.35).normalized() * 0.6
+                await get_tree().create_timer(0.5).timeout
+        await _snap(dir + "/03_game.png")
+        _pause_game()
+        await get_tree().create_timer(0.5).timeout
+        await _snap(dir + "/04_pause.png")
+        _resume()
+        await get_tree().create_timer(0.3).timeout
+        Game.add_materials(300)
+        arena.force_wave_end()
+        for i in 10:
+                await get_tree().create_timer(0.4).timeout
+                if not level_up_panel.visible:
+                        break
+                level_up_panel.pick_first()
+        await get_tree().create_timer(0.6).timeout
+        await _snap(dir + "/05_shop.png")
+        get_tree().quit(0)
+
+func _snap(path: String) -> void:
+        await RenderingServer.frame_post_draw
+        var img := get_viewport().get_texture().get_image()
+        img.save_png(path)
+        print("[SHOTS] saved ", path)

@@ -119,7 +119,7 @@ const WEAPONS := {
                 "name": "شاتگان گوجه", "desc": "رگبار ۵ گوجه پراکنده؛ نزدیک‌تر = آسیب بیشتر.",
                 "mode": "straight", "dmg": 4.0, "cd": 0.85, "range_px": 320.0, "price": 30,
                 "sprite": "res://assets/images/w_tomato.png", "tint": Color.WHITE,
-                "bullet_sprite": "res://assets/images/b_pepper.png",
+                "bullet_sprite": "res://assets/images/b_tomato.png",
                 "bullet_speed": 600.0, "sound": "shotgun", "pellets": 5, "spread": 0.28,
                 "knockback": 120.0, "trail_color": Color(1.0, 0.35, 0.25),
         },
@@ -127,7 +127,7 @@ const WEAPONS := {
                 "name": "منجنیق سیب‌زمینی", "desc": "پرتاب سنگین سیب‌زمینی با انفجار بزرگ و لرزش.",
                 "mode": "lob", "dmg": 32.0, "cd": 2.8, "range_px": 460.0, "price": 40,
                 "sprite": "res://assets/images/w_potato.png", "tint": Color.WHITE,
-                "bullet_sprite": "res://assets/images/b_melon.png",
+                "bullet_sprite": "res://assets/images/b_potato.png",
                 "bullet_speed": 360.0, "sound": "throw", "aoe": 180.0, "knockback": 380.0,
                 "explode_color": Color(0.85, 0.65, 0.4), "shake": 20.0,
         },
@@ -135,7 +135,7 @@ const WEAPONS := {
                 "name": "خیارپاش برقی", "desc": "نرخ شلیک دیوانه‌وار؛ هر دانه خیار کوچک اما تند.",
                 "mode": "straight", "dmg": 1.8, "cd": 0.08, "range_px": 360.0, "price": 34,
                 "sprite": "res://assets/images/w_cucumber.png", "tint": Color.WHITE,
-                "bullet_sprite": "res://assets/images/b_kernel.png",
+                "bullet_sprite": "res://assets/images/b_cucumber.png",
                 "bullet_speed": 800.0, "sound": "shoot_corn", "spread": 0.10,
                 "trail_color": Color(0.5, 0.95, 0.4),
         },
@@ -143,7 +143,7 @@ const WEAPONS := {
                 "name": "انارشاتگان", "desc": "گلوله‌های انار که از ۴ دشمن عبور می‌کنند و می‌سوزانند.",
                 "mode": "straight", "dmg": 14.0, "cd": 1.3, "range_px": 520.0, "price": 38,
                 "sprite": "res://assets/images/w_pomegranate.png", "tint": Color.WHITE,
-                "bullet_sprite": "res://assets/images/b_pepper.png",
+                "bullet_sprite": "res://assets/images/b_pomegranate.png",
                 "bullet_speed": 700.0, "sound": "arrow", "pierce": 4, "knockback": 60.0,
                 "status": {"burn": {"dur": 2.0, "dps": 3.0}}, "status_chance": 0.5,
                 "trail_color": Color(1.0, 0.3, 0.4),
@@ -152,7 +152,7 @@ const WEAPONS := {
                 "name": "بومرنگ انگور", "desc": "خوشه انگور که رفت‌وبرگشت می‌کند و کندی ایجاد می‌کند.",
                 "mode": "boomerang", "dmg": 10.0, "cd": 1.8, "range_px": 380.0, "price": 32,
                 "sprite": "res://assets/images/w_grape.png", "tint": Color.WHITE,
-                "bullet_sprite": "res://assets/images/b_boomerang.png",
+                "bullet_sprite": "res://assets/images/b_grape.png",
                 "bullet_speed": 520.0, "sound": "boomerang",
                 "status": {"slow": {"dur": 1.5, "factor": 0.5}}, "status_chance": 0.6,
                 "trail_color": Color(0.7, 0.5, 1.0),
@@ -883,19 +883,42 @@ func save_meta() -> void:
         f.store_string(JSON.stringify(meta, "  "))
         f.close()
 
-# سیو وسط ران (برای ادامه بعداً)
+# سیو وسط ران (برای ادامه بعداً) — قابل فراخوانی از هر حالتی به‌جز پایان بازی
+func run_saveable() -> bool:
+        # در حالت مرگ/پیروزی سیو معنا ندارد
+        return state in ["playing", "shop", "levelup", "paused"]
+
 func has_run_save() -> bool:
         return FileAccess.file_exists(RUN_SAVE_PATH)
 
+# خواندن سبک سیو ران برای نمایش در منو (بدون تغییر وضعیت)
+func run_save_info() -> Dictionary:
+        if not has_run_save():
+                return {}
+        var f := FileAccess.open(RUN_SAVE_PATH, FileAccess.READ)
+        if f == null:
+                return {}
+        var parsed = JSON.parse_string(f.get_as_text())
+        f.close()
+        if typeof(parsed) != TYPE_DICTIONARY:
+                return {}
+        var cid := str(parsed.get("char_id", "turnip"))
+        var cname := "شلغم جنگجو"
+        if CHARS.has(cid):
+                cname = str(CHARS[cid]["name"])
+        return {"wave": int(parsed.get("wave", 1)), "char_name": cname, "level": int(parsed.get("level", 1))}
+
 func save_run() -> void:
-        if state != "playing" and state != "shop" and state != "levelup":
+        if not run_saveable():
                 return
         var data := {
                 "stats": stats, "weapons": weapons, "items": items, "companions": companions,
                 "hp": hp, "shield": shield, "materials": materials,
-                "xp": xp, "level": level, "wave": wave, "kills": kills,
+                "xp": xp, "level": level, "pending_levels": pending_levels,
+                "wave": wave, "kills": kills,
                 "combo_best": combo_best, "difficulty": difficulty,
                 "char_id": char_id, "endless": endless,
+                "saved_at": Time.get_datetime_string_from_system(false, true),
         }
         var f := FileAccess.open(RUN_SAVE_PATH, FileAccess.WRITE)
         if f == null:
@@ -925,7 +948,7 @@ func load_run() -> bool:
         materials = int(parsed.get("materials", 0))
         xp = int(parsed.get("xp", 0))
         level = int(parsed.get("level", 1))
-        pending_levels = 0
+        pending_levels = int(parsed.get("pending_levels", 0))
         wave = int(parsed.get("wave", 1))
         kills = int(parsed.get("kills", 0))
         combo_best = int(parsed.get("combo_best", 0))

@@ -155,7 +155,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'latest' }}
-          name: "شلغم جنگجو — نسخهٔ ۲.۱ (۱۰۰ موج + اپ اندروید)"
+          name: "شلغم جنگجو — نسخهٔ ۲.۳ (سیو واقعی + جوی‌استیک دوقلو + صداهای حرفه‌ای)"
           body: |
             ## دانلود نسخهٔ اپ
             - **ShalgamGame-android.apk** — اندروید (نصب مستقیم — از منابع ناشناس اجازهٔ نصب بدهید)
