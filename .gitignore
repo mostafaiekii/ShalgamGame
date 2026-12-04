@@ -7,3 +7,9 @@ dist/
 *.tmp
 .DS_Store
 Thumbs.db
+
+# Android gradle build template (installed by CI at build time)
+android/build/
+android/.build_version
+export/
+.godot/
