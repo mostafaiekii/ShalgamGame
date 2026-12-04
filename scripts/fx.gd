@@ -13,8 +13,9 @@ const STAR := preload("res://assets/images/fx_star.png")
 const TEAR := preload("res://assets/images/fx_tear.png")
 
 # ───── سقف افکت‌های زنده برای حفظ فریم‌ریت روی دستگاه‌های ضعیف ─────
+# روی موبایل سقف پایین‌تر — جلوگیری از فشار حافظه و کرش
 static var _live_fx := 0
-const MAX_LIVE_FX := 260
+static var MAX_LIVE_FX := 150 if OS.has_feature("mobile") else 260
 
 static func fx_budget_ok(amount := 6) -> bool:
         return _live_fx + amount <= MAX_LIVE_FX
@@ -211,13 +212,17 @@ static func shockwave(parent: Node, pos: Vector2, max_radius: float, color := Co
 static func screen_flash(arena: Node2D, color: Color, life := 0.18) -> void:
         if arena == null or not is_instance_valid(arena):
                 return
+        # روی نقشهٔ بی‌نهایت، فلش باید مرکز صفحه را دنبال کند
+        var host: Node2D = arena
+        if host.get("_screen_rig") != null:
+                host = host.get("_screen_rig")
         var flash := Polygon2D.new()
         flash.polygon = PackedVector2Array([
                 Vector2(-1280, -720), Vector2(1280, -720),
                 Vector2(1280, 720), Vector2(-1280, 720)])
         flash.color = Color(color.r, color.g, color.b, 0.0)
         flash.z_index = 20
-        arena.add_child(flash)
+        host.add_child(flash)
         var tw := flash.create_tween()
         tw.tween_property(flash, "color:a", color.a, life * 0.4)
         tw.tween_property(flash, "color:a", 0.0, life * 0.6)

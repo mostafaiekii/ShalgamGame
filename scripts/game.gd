@@ -13,6 +13,7 @@ signal wave_changed(wave: int)
 signal player_hurt(dmg: int)
 signal player_healed(amount: int)
 signal combo_changed(combo: int, ratio: float)
+signal score_changed(score: int)
 
 enum { K_COMMON, K_MELEE, K_RANGED } # نوع اسلحه: سرد/گرم
 
@@ -253,7 +254,7 @@ const EVOS := {
         "chickpea_boomerang": {"evo": "boomerang_double", "item": "gheysi"},
 }
 
-# ---------------- کاراکترهای قابل انتخاب (۳) ----------------
+# ---------------- کاراکتر بازیکن (فقط شلغم) ----------------
 const CHARS := {
         "turnip": {
                 "name": "شلغم جنگجو", "title": "قهرمان متعادل باغچه",
@@ -261,22 +262,6 @@ const CHARS := {
                 "desc": "متعادل و سرسخت؛ برای شروع عالی است.",
                 "mods": {}, "start": ["pepper_pistol", "carrot_bow", "eggplant_sword"],
                 "ability": {"id": "heal", "cd": 40.0, "name": "شلغم‌نوش", "desc": "۳۰٪ جان از دست‌رفته را برمی‌گرداند"},
-        },
-        "lettuce": {
-                "name": "کاهو نینجا", "title": "سریع اما شکننده",
-                "sprite": "res://assets/images/hero_lettuce.png",
-                "desc": "+۱۸٪ سرعت، +۸٪ فرار، −۱۰٪ آسیب — با شروع مسلسل ذرت.",
-                "mods": {"speed_pct": 18.0, "dodge": 8.0, "damage_pct": -10.0},
-                "start": ["corn_smg", "pepper_pistol"],
-                "ability": {"id": "dash", "cd": 6.0, "name": "جهش سایه", "desc": "جهش سریع با مصونیت کوتاه"},
-        },
-        "eggplant": {
-                "name": "بادمجان رزمی", "title": "تانک مشت‌زن",
-                "sprite": "res://assets/images/hero_eggplant.png",
-                "desc": "+۸ جان، +۳ زره، +۱۰٪ آسیب، −۸٪ سرعت — با شروع سلاح سرد.",
-                "mods": {"max_hp": 8.0, "armor": 3.0, "damage_pct": 10.0, "speed_pct": -8.0},
-                "start": ["eggplant_sword", "kebab_skewer"],
-                "ability": {"id": "slam", "cd": 12.0, "name": "کوبش زمینی", "desc": "ضربهٔ سنگین دور شلغم + پرتاب دشمن‌ها"},
         },
 }
 
@@ -498,6 +483,8 @@ var level := 1
 var pending_levels := 0
 var wave := 1
 var kills := 0
+var score := 0     # امتیاز: کشتن دشمن + جمع کردن سکه
+var revive_used := false   # احیا با تماشای تبلیغ — در هر ران فقط یک بار
 var wave_time_left := 0.0
 var wave_duration := 20.0
 
@@ -510,7 +497,7 @@ var combo_bonus_mul := 1.0
 
 # ---------------- سیو: پیش‌رفت متا ----------------
 var meta := {
-        "best_wave": 0, "best_kills": 0, "total_kills": 0, "total_runs": 0, "best_combo": 0,
+        "best_wave": 0, "best_kills": 0, "total_kills": 0, "total_runs": 0, "best_combo": 0, "best_score": 0,
         "unlocked_endless": false, "wins": 0, "char_id": "turnip",
 }
 
@@ -552,6 +539,8 @@ func new_run(new_char := "") -> void:
         pending_levels = 0
         wave = 1
         kills = 0
+        score = 0
+        revive_used = false
         wave_time_left = 0.0
         wave_duration = 20.0
         combo = 0
@@ -638,6 +627,12 @@ func regen_tick(delta: float) -> void:
 func add_materials(n: int) -> void:
         materials += n
         mats_changed.emit(materials)
+
+# ---------------- امتیاز ----------------
+# سکه (فیروزه) و کشتن دشمن امتیاز می‌دهد — بدون اقدام بازیکن، امتیازی نیست
+func add_score(n: int) -> void:
+        score += n
+        score_changed.emit(score)
 
 func spend_materials(n: int) -> bool:
         if materials < n:
@@ -877,6 +872,8 @@ func save_meta() -> void:
                 meta["best_kills"] = kills
         if combo_best > int(meta.get("best_combo", 0)):
                 meta["best_combo"] = combo_best
+        if score > int(meta.get("best_score", 0)):
+                meta["best_score"] = score
         meta["total_kills"] = int(meta.get("total_kills", 0)) + kills
         meta["total_runs"] = int(meta.get("total_runs", 0)) + 1
         meta["char_id"] = char_id
@@ -915,7 +912,7 @@ func save_run() -> void:
                 "stats": stats, "weapons": weapons, "items": items, "companions": companions,
                 "hp": hp, "shield": shield, "materials": materials,
                 "xp": xp, "level": level, "pending_levels": pending_levels,
-                "wave": wave, "kills": kills,
+                "wave": wave, "kills": kills, "score": score,
                 "combo_best": combo_best, "difficulty": difficulty,
                 "char_id": char_id, "endless": endless,
                 "saved_at": Time.get_datetime_string_from_system(false, true),
@@ -942,6 +939,8 @@ func load_run() -> bool:
         items = parsed.get("items", [])
         companions = parsed.get("companions", [])
         char_id = str(parsed.get("char_id", "turnip"))
+        if not CHARS.has(char_id):
+                char_id = "turnip"   # سیوهای قدیمی با کاراکترهای حذف‌شده → شلغم
         endless = bool(parsed.get("endless", false))
         hp = float(parsed.get("hp", 20.0))
         shield = float(parsed.get("shield", 0.0))
@@ -951,9 +950,11 @@ func load_run() -> bool:
         pending_levels = int(parsed.get("pending_levels", 0))
         wave = int(parsed.get("wave", 1))
         kills = int(parsed.get("kills", 0))
+        score = int(parsed.get("score", 0))
         combo_best = int(parsed.get("combo_best", 0))
         difficulty = float(parsed.get("difficulty", 1.0))
         wave_time_left = 0.0
+        revive_used = false   # در هر ادامه، شانس احیا دوباره هست
         combo = 0
         combo_timer = 0.0
         combo_window = COMBO_WINDOW

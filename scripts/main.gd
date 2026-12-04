@@ -10,9 +10,8 @@ const LevelUpScript := preload("res://scripts/level_up.gd")
 const ShopScript := preload("res://scripts/shop.gd")
 const TouchControlsScript := preload("res://scripts/touch_controls.gd")
 
-const STORY_TEXT := "باغچهٔ مادربزرگ زیر محاصرهٔ بی‌رحم‌ترین آفت‌های ایران است! کرم‌ها، قارچ‌های خشمگین، هویج‌های کمان‌دار، موش‌های دزد، ملخ‌ها و عنکبوت‌های تارباف برای تصرف آخرین باغچهٔ سالم آمده‌اند.\n\nشلغمِ جنگجو به‌همراه دوست‌هایش — کاهو نینجا و بادمجان رزمی — ۱۰۰ موج حمله را از ۸ اقلیم مختلف دوام می‌آورند. هر ۱۰ موج یک باس عظیم از راه می‌رسد: از کدوی غول‌پیکر تا کدوی عظیم‌الجثه در موج آخر!\n\nفیروزه جمع کن، سلاح‌ها را تا سطح ۴ ارتقا بده و با آیتم درست، تکامل‌شان بده؛ دستیارها بخر و در پایان، افسانهٔ باغچه شو!"
+const STORY_TEXT := "باغچهٔ مادربزرگ زیر محاصرهٔ بی‌رحم‌ترین آفت‌های ایران است! کرم‌ها، قارچ‌های خشمگین، هویج‌های کمان‌دار، موش‌های دزد، ملخ‌ها و عنکبوت‌های تارباف برای تصرف آخرین باغچهٔ سالم آمده‌اند.\n\nشلغمِ جنگجو تنها اما سرسخت، ۱۰۰ موج حمله را از ۸ اقلیم مختلف دوام می‌آورد. هر ۱۰ موج یک باس عظیم از راه می‌رسد: از کدوی غول‌پیکر تا کدوی عظیم‌الجثه در موج آخر!\n\nفیروزه جمع کن، سلاح‌ها را تا سطح ۴ ارتقا بده و با آیتم درست، تکامل‌شان بده؛ دستیارها بخر و در پایان، افسانهٔ باغچه شو!"
 
-const HELP_TEXT := "• حرکت: کلیدهای WASD یا جهت‌نما (روی گوشی: جوی‌استیک لمسی پایین‌چپ)\n• قابلیت ویژهٔ کاراکتر: کلید Space (روی گوشی: دکمهٔ ⚡ پایین‌راست)\n• مکث: کلید Esc (روی گوشی: دکمهٔ ⏸ بالا)\n• سلاح‌ها خودکار نزدیک‌ترین دشمن را نشانه می‌گیرند — تو فقط زنده بمان!\n• فیروزه‌ها هم XP هستند و هم پول فروشگاه — موش‌ها آن‌ها را می‌دزدند، سریع جمع کن!\n• تکامل سلاح: سلاح سطح ۴ + آیتم مخصوص در فروشگاه → نسخهٔ اسطوره‌ای!\n• هر ۱۰ موج یک باس با الگوهای متفاوت: کوبش، لیزر چرخان، باران شهاب، تلپورت...\n• نخبه‌ها هالهٔ رنگی دارند: سبز=سریع، طلایی=جون زیاد، نارنجی=سوختگی، آبی=سپردار، بنفش=خون‌آشام\n• نخبه‌ها گاهی صندوقچه می‌اندازند: ۲ ارتقای فوری!\n• تار عنکبوت تو را کند می‌کند — از حلقهٔ قرمز هشدار دوری کن!\n• رویدادهای میانهٔ موج: باران فیروزه و دستهٔ نخبه\n• هر ۱۰ موج اقلیم عوض می‌شود: روز، سحر، شب، مه، طوفان، زمستان، جشن، جهنم فلفلی\n• بعد از شکست باس موج ۱۰۰: حالت بی‌پایان باز می‌شود!"
 
 var arena: Node2D = null
 var hud: CanvasLayer = null
@@ -141,13 +140,9 @@ func _show_menu() -> void:
 
         var start_btn := UIKit.button("شروع بازی جدید", 28, UIKit.COL_ACCENT)
         start_btn.custom_minimum_size = Vector2(280, 62)
-        start_btn.pressed.connect(_show_char_select)
+        start_btn.pressed.connect(_start_game)
         right.add_child(start_btn)
 
-        var char_btn := UIKit.button("انتخاب کاراکتر: " + Game.CHARS[Game.char_id]["name"], 20, UIKit.COL_GOLD)
-        char_btn.custom_minimum_size = Vector2(280, 52)
-        char_btn.pressed.connect(func(): _show_char_select(true))
-        right.add_child(char_btn)
 
         var options_btn := UIKit.button("تنظیمات", 22, Color(0.7, 0.75, 0.85))
         options_btn.custom_minimum_size = Vector2(280, 52)
@@ -159,10 +154,6 @@ func _show_menu() -> void:
         story_btn.pressed.connect(func(): _show_text_panel("داستان", STORY_TEXT))
         right.add_child(story_btn)
 
-        var help_btn := UIKit.button("راهنما", 22, Color(0.6, 0.7, 0.95))
-        help_btn.custom_minimum_size = Vector2(280, 52)
-        help_btn.pressed.connect(func(): _show_text_panel("راهنما", HELP_TEXT))
-        right.add_child(help_btn)
 
         # آمار بهترین رکورد (از سیو متا)
         var best := int(Game.meta.get("best_wave", 0))
@@ -171,7 +162,7 @@ func _show_menu() -> void:
                 best_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
                 right.add_child(best_l)
 
-        var footer := UIKit.label("نسخهٔ ۲.۳ • گودوت ۴ • صداها: Kenney & OpenGameArt (CC0)", 14, Color(0.7, 0.72, 0.78))
+        var footer := UIKit.label("نسخهٔ ۲.۴ • گودوت ۴ • صداها: Kenney & OpenGameArt (CC0)", 14, Color(0.7, 0.72, 0.78))
         footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
         right.add_child(footer)
 
@@ -248,6 +239,7 @@ func _clear_overlay() -> void:
         overlay_root = null
 
 # ─────────────── پنل تنظیمات ───────────────
+# ─────────────── پنل تنظیمات ───────────────
 func _show_options_panel() -> void:
         Sfx.play("click", -4.0)
         var root := _make_overlay()
@@ -258,36 +250,16 @@ func _show_options_panel() -> void:
         root.add_child(dim)
         var center := CenterContainer.new()
         center.set_anchors_preset(Control.PRESET_FULL_RECT)
+        center.offset_bottom = -46
         root.add_child(center)
         var panel := UIKit.glass_panel(Color(0.12, 0.15, 0.22, 0.92), UIKit.COL_ACCENT, 16, 2)
         center.add_child(panel)
-        var v := UIKit.vbox(16)
+        var v := UIKit.vbox(14)
         panel.add_child(v)
         v.custom_minimum_size = Vector2(520, 0)
 
         var t := UIKit.title_label("تنظیمات", 42)
         v.add_child(t)
-
-        # سختی
-        var diff_label := UIKit.label("سختی بازی: " + Options.difficulty_label(), 20, UIKit.COL_TEXT, true)
-        diff_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-        v.add_child(diff_label)
-        var diff_hbox := UIKit.hbox(10)
-        diff_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
-        v.add_child(diff_hbox)
-        for d in [0.7, 1.0, 1.3]:
-                var lbl := "آسان" if d < 0.9 else ("عادی" if d < 1.1 else "سخت")
-                var dbtn := UIKit.button(lbl, 18, UIKit.COL_ACCENT if absf(Options.difficulty - d) < 0.05 else Color(0.5, 0.55, 0.65))
-                dbtn.custom_minimum_size = Vector2(120, 44)
-                var _d: float = float(d)
-                dbtn.pressed.connect(func():
-                        Options.difficulty = _d
-                        Options.apply_difficulty()
-                        Options.save_options()
-                        Sfx.play("click", -4.0)
-                        _clear_overlay()
-                        _show_options_panel())
-                diff_hbox.add_child(dbtn)
 
         # صدا
         var vol_label := UIKit.label("صدا: " + Game.fa_num(int(Options.master_volume * 100)) + "٪", 20, UIKit.COL_TEXT, true)
@@ -305,18 +277,67 @@ func _show_options_panel() -> void:
                 vol_label.text = "صدا: " + Game.fa_num(int(val * 100)) + "٪")
         v.add_child(vol_slider)
 
+        # موسیقی
+        var mus_label := UIKit.label("موسیقی: " + Game.fa_num(int(Options.music_volume * 100)) + "٪", 20, UIKit.COL_TEXT, true)
+        mus_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        v.add_child(mus_label)
+        var mus_slider := HSlider.new()
+        mus_slider.min_value = 0.0
+        mus_slider.max_value = 1.0
+        mus_slider.step = 0.05
+        mus_slider.value = Options.music_volume
+        mus_slider.custom_minimum_size = Vector2(400, 30)
+        mus_slider.value_changed.connect(func(val: float):
+                Options.music_volume = val
+                Music.set_volume(val)
+                mus_label.text = "موسیقی: " + Game.fa_num(int(val * 100)) + "٪")
+        v.add_child(mus_slider)
+
+        # ویبرهٔ گوشی — واقعی، موقع دمیج خوردن شلغم
+        var vib_btn := UIKit.button(
+                "ویبرهٔ گوشی: " + ("روشن" if Options.vibration else "خاموش"),
+                18, UIKit.COL_ACCENT if Options.vibration else Color(0.5, 0.55, 0.65))
+        vib_btn.custom_minimum_size = Vector2(300, 46)
+        vib_btn.pressed.connect(func():
+                Options.vibration = not Options.vibration
+                Options.save_options()
+                Sfx.play("click", -4.0)
+                vib_btn.text = "ویبرهٔ گوشی: " + ("روشن" if Options.vibration else "خاموش")
+                vib_btn.add_theme_color_override("font_color", UIKit.COL_ACCENT if Options.vibration else Color(0.5, 0.55, 0.65)))
+        v.add_child(vib_btn)
+
         # لرزش صفحه
         var shake_btn := UIKit.button(
                 "لرزش صفحه: " + ("روشن" if Options.screen_shake else "خاموش"),
                 18, UIKit.COL_ACCENT if Options.screen_shake else Color(0.5, 0.55, 0.65))
-        shake_btn.custom_minimum_size = Vector2(280, 44)
+        shake_btn.custom_minimum_size = Vector2(300, 46)
         shake_btn.pressed.connect(func():
                 Options.screen_shake = not Options.screen_shake
                 Options.save_options()
                 Sfx.play("click", -4.0)
-                _clear_overlay()
-                _show_options_panel())
+                shake_btn.text = "لرزش صفحه: " + ("روشن" if Options.screen_shake else "خاموش")
+                shake_btn.add_theme_color_override("font_color", UIKit.COL_ACCENT if Options.screen_shake else Color(0.5, 0.55, 0.65)))
         v.add_child(shake_btn)
+
+        # سختی
+        var diff_hbox := UIKit.hbox(10)
+        diff_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
+        v.add_child(diff_hbox)
+        for d in [0.7, 1.0, 1.3]:
+                var lbl := "آسان" if d < 0.9 else ("عادی" if d < 1.1 else "سخت")
+                var dbtn := UIKit.button(lbl, 18, UIKit.COL_ACCENT if absf(Options.difficulty - d) < 0.05 else Color(0.5, 0.55, 0.65))
+                dbtn.custom_minimum_size = Vector2(120, 44)
+                var _d: float = float(d)
+                dbtn.pressed.connect(func():
+                        Options.difficulty = _d
+                        Options.apply_difficulty()
+                        Options.save_options()
+                        Sfx.play("click", -4.0)
+                        for b in diff_hbox.get_children():
+                                b.add_theme_color_override("font_color",
+                                        UIKit.COL_ACCENT if absf(Options.difficulty - float(b.get_meta("diff", 1.0))) < 0.05 else Color(0.5, 0.55, 0.65)))
+                dbtn.set_meta("diff", _d)
+                diff_hbox.add_child(dbtn)
 
         # دکمه بازگشت
         var close_btn := UIKit.button("بازگشت", 20, UIKit.COL_ACCENT)
@@ -324,142 +345,25 @@ func _show_options_panel() -> void:
         close_btn.pressed.connect(func():
                 Options.save_options()
                 Options.apply_difficulty()
+                Music.set_volume(Options.music_volume)
                 _clear_overlay()
-                _show_menu()
                 Sfx.play("click", -6.0))
         v.add_child(close_btn)
 
-        # اطلاعات سیو
-        var si := "بهترین رکورد: موج " + Game.fa_num(int(Game.meta.get("best_wave", 0)))
-        si += "\nکل دشمن‌های کشته‌شده: " + Game.fa_num(int(Game.meta.get("total_kills", 0)))
-        si += "\nکل بازی‌ها: " + Game.fa_num(int(Game.meta.get("total_runs", 0)))
-        var stats_l := UIKit.label(si, 15, Color(0.7, 0.72, 0.78))
-        stats_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-        v.add_child(stats_l)
-
-# ─────────────── انتخاب کاراکتر ───────────────
-# موبایل‌دوست: کل کاراکتر قابل ضربه است. اگر از «شروع بازی جدید» آمده باشیم
-# ضربه روی کاراکتر = شروع فوری بازی با همان کاراکتر (یک ضربه، صفر سرگردانی!)
-func _show_char_select(select_only := false) -> void:
-        if not select_only:
-                Sfx.play("buy", -4.0)
-        else:
-                Sfx.play("click", -4.0)
-        var touch := _has_touch()
-        var root := _make_overlay()
-        var dim := ColorRect.new()
-        dim.color = Color(0, 0, 0, 0.75)
-        dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-        dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-        root.add_child(dim)
-        var center := CenterContainer.new()
-        center.set_anchors_preset(Control.PRESET_FULL_RECT)
-        # فاصله از لبهٔ پایین — ناحیهٔ ژست/نوار ناوبری اندروید را اشغال نکن
-        center.offset_top = 10
-        center.offset_bottom = -46
-        root.add_child(center)
-        var panel := UIKit.glass_panel(Color(0.12, 0.15, 0.22, 0.92), UIKit.COL_ACCENT, 18, 2)
-        center.add_child(panel)
-        var v := UIKit.vbox(12)
-        panel.add_child(v)
-        var t := UIKit.title_label("کاراکترت را انتخاب کن", 40)
-        v.add_child(t)
-        var sub_txt := ""
-        if touch:
-                sub_txt = "روی هر کاراکتر ضربه بزنی، همو بازی شروع می‌شود" if not select_only \
-                        else "روی کاراکتر ضربه بزن تا انتخاب شود"
-        else:
-                sub_txt = "برای شروع، کاراکتر را انتخاب کن" if not select_only \
-                        else "قابلیت ویژه با کلید Space فعال می‌شود"
-        var sub := UIKit.label(sub_txt, 17, Color(0.8, 0.82, 0.86))
-        sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-        v.add_child(sub)
-        var cards := UIKit.hbox(16)
-        cards.alignment = BoxContainer.ALIGNMENT_CENTER
-        v.add_child(cards)
-        for cid in Game.CHARS:
-                var cdef: Dictionary = Game.CHARS[cid]
-                var accent := UIKit.COL_ACCENT if cid == Game.char_id else UIKit.COL_BORDER
-                var card := UIKit.glass_card(accent, Vector2(245, 385))
-                cards.add_child(card)
-                var cv := UIKit.vbox(5)
-                card.add_child(cv)
-                var img := TextureRect.new()
-                img.texture = load(cdef["sprite"])
-                img.custom_minimum_size = Vector2(0, 96)
-                img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-                img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-                cv.add_child(img)
-                var nm := UIKit.label(cdef["name"], 21, UIKit.COL_GOLD, true)
-                nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-                cv.add_child(nm)
-                var ttl := UIKit.label(cdef["title"], 13, accent, true)
-                ttl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-                cv.add_child(ttl)
-                var desc := UIKit.label(cdef["desc"], 12, Color(0.82, 0.84, 0.88))
-                desc.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-                desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-                cv.add_child(desc)
-                var ab := UIKit.label("قابلیت: " + cdef["ability"]["name"] + " — " + cdef["ability"]["desc"], 12, UIKit.COL_ACCENT)
-                ab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-                ab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-                cv.add_child(ab)
-                # کل کارت لمس‌پذیر — دکمهٔ شفاف روی کل کارت (ضربه روی کارت = انتخاب و شروع)
-                var pick := Button.new()
-                pick.set_anchors_preset(Control.PRESET_FULL_RECT)
-                pick.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-                for st in ["normal", "hover", "pressed", "focus", "disabled"]:
-                        pick.add_theme_stylebox_override(st, StyleBoxEmpty.new())
-                var _cid: String = cid
-                # select_only=false یعنی از «شروع بازی جدید» آمده‌ایم → ضربه روی کارت = شروع فوری
-                pick.pressed.connect(func(): _pick_character(_cid, not select_only))
-                card.add_child(pick)
-                # دکمهٔ نمایان «انتخاب و شروع» — در کنار ضربهٔ کل کارت
-                var sel_btn := UIKit.button("انتخاب و شروع", 16, UIKit.COL_GOLD if cid != Game.char_id else UIKit.COL_ACCENT)
-                sel_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-                sel_btn.pressed.connect(func(): _pick_character(_cid, not select_only))
-                cv.add_child(sel_btn)
-        # دکمهٔ شروع با کاراکتر فعلی (برای کسانی که فقط «شروع» می‌خواهند)
-        if not select_only:
-                var start_now := UIKit.button("با کاراکتر فعلی شروع کن: " + Game.CHARS[Game.char_id]["name"], 17, UIKit.COL_GOLD)
-                start_now.custom_minimum_size = Vector2(280, 50)
-                start_now.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-                start_now.pressed.connect(func():
-                        _clear_overlay()
-                        _start_game())
-                v.add_child(start_now)
-        var back := UIKit.button("بازگشت", 16, Color(0.7, 0.75, 0.85))
-        back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-        back.pressed.connect(func(): _clear_overlay(); _show_menu())
-        v.add_child(back)
-
-# انتخاب کاراکتر — و اگر از جریان «شروع بازی جدید» آمده باشیم، شروع فوری
-func _pick_character(cid: String, start_now: bool) -> void:
-        Game.char_id = cid
-        Game.meta["char_id"] = cid
-        Game.save_meta()
-        Sfx.play("buy", 0.0)
-        if start_now:
-                _clear_overlay()
-                _start_game()
-        else:
-                _clear_overlay()
-                _show_menu()
-
 # ─────────────── شروع/چرخهٔ بازی ───────────────
 func _start_game() -> void:
-        Sfx.play("buy", -4.0)
-        if menu_root != null and is_instance_valid(menu_root):
-                menu_root.queue_free()
-                menu_root = null
+        # سخت‌سازی: اول منو و اورلی حذف شود — هیچ خطایی نباید منو را گیر بیندازد
+        _dismiss_menu()
         _clear_overlay()
-        _clear_gameplay()
+        if Game.state == "playing" and arena != null and is_instance_valid(arena):
+                return   # جلوگیری از شروع دوباره وسط بازی
         Game.clear_run_save()   # شروع تازه = پاک کردن سیو ران قبلی
         Game.new_run()
         Options.apply_difficulty()
         _build_run_scene()
         arena.start_wave(1)
         _setup_touch_controls()
+        Sfx.play("buy", -4.0)
 
 # ساخت صحنهٔ ران (آرنا + HUD + پنل‌ها) — مشترک بین شروع/ادامه/تست
 func _build_run_scene() -> void:
@@ -482,24 +386,32 @@ func _build_run_scene() -> void:
 
 # ادامه از سیو ران
 func _continue_game() -> void:
-        Sfx.play("buy", -4.0)
-        if menu_root != null and is_instance_valid(menu_root):
-                menu_root.queue_free()
-                menu_root = null
+        # سخت‌سازی: اول منو و اورلی حذف شود — رفع باگ «گیر کردن در منو بعد از سیو»
+        _dismiss_menu()
         _clear_overlay()
+        if Game.state == "playing" and arena != null and is_instance_valid(arena):
+                return   # جلوگیری از ادامهٔ دوباره وسط بازی
         _clear_gameplay()
+        get_tree().paused = false
         Options.apply_difficulty()
         if not Game.load_run():
                 # اگه لود نشد، شروع تازه
                 _start_game()
                 return
-        get_tree().paused = false
         _build_run_scene()
         # شروع از موج ذخیره‌شده — دقیقاً ادامهٔ همان ران
         if hud != null and is_instance_valid(hud):
-                hud.show_banner("ادامه از موج " + Game.fa_num(Game.wave) + " — " + str(Game.CHARS.get(Game.char_id, Game.CHARS["turnip"])["name"]))
+                hud.show_banner("ادامه از موج " + Game.fa_num(Game.wave))
         arena.start_wave(Game.wave)
         _setup_touch_controls()
+        Sfx.play("buy", -4.0)
+
+# حذف فوری و مطمئن منوی اصلی
+func _dismiss_menu() -> void:
+        if menu_root != null and is_instance_valid(menu_root):
+                menu_root.queue_free()
+        menu_root = null
+        get_tree().paused = false
 
 func _clear_gameplay() -> void:
         for n in [arena, hud, level_up_panel, shop_panel, touch_controls]:
@@ -580,9 +492,9 @@ func _on_player_died() -> void:
 
 # ─────────────── پنل‌های پایان (شیشه‌ای) ───────────────
 func _stats_text() -> String:
-        return "موج‌های مقاومت: %s\nدشمن‌های نابودشده: %s\nسطح شلغم: %s\nفیروزهٔ باقی‌مانده: %s\nسلاح‌ها: %s\nبهترین کامبو: %s" % [
-                Game.fa_num(Game.wave), Game.fa_num(Game.kills), Game.fa_num(Game.level),
-                Game.fa_num(Game.materials), Game.fa_num(Game.weapons.size()), Game.fa_num(Game.combo_best)]
+        return "امتیاز: %s\nموج‌های مقاومت: %s\nدشمن‌های نابودشده: %s\nسطح شلغم: %s\nبهترین کامبو: %s" % [
+                Game.fa_num(Game.score), Game.fa_num(Game.wave), Game.fa_num(Game.kills),
+                Game.fa_num(Game.level), Game.fa_num(Game.combo_best)]
 
 func _end_panel(title: String, title_color: Color, sub: String, win: bool) -> void:
         var root := _make_overlay(20, true)
@@ -618,9 +530,124 @@ func _end_panel(title: String, title_color: Color, sub: String, win: bool) -> vo
                 var endless_btn := UIKit.button("ادامهٔ بی‌پایان ←", 22, UIKit.COL_GOLD)
                 endless_btn.pressed.connect(_continue_endless)
                 btns.add_child(endless_btn)
+        # احیا با تماشای تبلیغ — فقط در مرگ و فقط یک بار در هر ران
+        if not win and not Game.revive_used:
+                var revive_btn := UIKit.button("ادامه با تماشای تبلیغ (۱۰ ثانیه)", 20, Color(0.5, 0.95, 0.6))
+                revive_btn.custom_minimum_size = Vector2(340, 54)
+                revive_btn.pressed.connect(_show_revive_ad)
+                v.add_child(revive_btn)
         var to_menu := UIKit.button("منوی اصلی", 22, UIKit.COL_GOLD if not win else UIKit.COL_ACCENT)
         to_menu.pressed.connect(func(): _clear_overlay(); _show_menu())
         btns.add_child(to_menu)
+
+# ─────────────── احیا با تماشای تبلیغ (۱۰ ثانیه) ───────────────
+# اسکلت آماده برای اتصال AdMob بعداً — الان تبلیغ آزمایشی است
+const REVIVE_AD_SECONDS := 10.0
+
+var _revive_countdown: Label = null
+var _revive_bar: ProgressBar = null
+var _revive_t := 0.0
+var _revive_running := false
+
+func _show_revive_ad() -> void:
+        Sfx.play("click", -4.0)
+        _revive_t = REVIVE_AD_SECONDS
+        _revive_running = true
+        var root := _make_overlay(22, true)
+        var dim := ColorRect.new()
+        dim.color = Color(0, 0, 0, 0.85)
+        dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+        root.add_child(dim)
+        var center := CenterContainer.new()
+        center.set_anchors_preset(Control.PRESET_FULL_RECT)
+        root.add_child(center)
+        var panel := UIKit.glass_panel(Color(0.10, 0.14, 0.20, 0.95), Color(0.5, 0.95, 0.6), 18, 3)
+        center.add_child(panel)
+        var v := UIKit.vbox(14)
+        panel.add_child(v)
+        v.custom_minimum_size = Vector2(520, 0)
+        var t := UIKit.title_label("تبلیغ آزمایشی", 40)
+        v.add_child(t)
+        var s := UIKit.label("برای ادامهٔ بازی، این تبلیغ ۱۰ ثانیه‌ای را ببین.\n(جایگاه AdMob — در نسخهٔ نهایی تبلیغ واقعی پخش می‌شود)", 17, UIKit.COL_TEXT)
+        s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        s.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        s.custom_minimum_size = Vector2(480, 0)
+        v.add_child(s)
+        _revive_bar = UIKit.bar(14, Color(0.5, 0.95, 0.6))
+        _revive_bar.max_value = 1.0
+        _revive_bar.custom_minimum_size = Vector2(440, 14)
+        v.add_child(_revive_bar)
+        _revive_countdown = UIKit.label("۱۰", 30, Color(0.5, 0.95, 0.6), true)
+        _revive_countdown.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        v.add_child(_revive_countdown)
+        var cancel := UIKit.button("لغو", 18, Color(0.7, 0.75, 0.85))
+        cancel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+        cancel.pressed.connect(func():
+                _revive_running = false
+                _clear_overlay())
+        v.add_child(cancel)
+        set_process(true)
+
+func _process(delta: float) -> void:
+        # شمارش معکوس تبلیغ احیا
+        if _revive_running:
+                _revive_t -= delta
+                if _revive_bar != null and is_instance_valid(_revive_bar):
+                        _revive_bar.value = clampf(1.0 - _revive_t / REVIVE_AD_SECONDS, 0.0, 1.0)
+                if _revive_countdown != null and is_instance_valid(_revive_countdown):
+                        _revive_countdown.text = Game.fa_num(int(ceil(maxf(0.0, _revive_t))))
+                if _revive_t <= 0.0:
+                        _revive_running = false
+                        _do_revive()
+        # به‌روزرسانی HUD در فریم
+        if hud == null or not is_instance_valid(hud):
+                return
+        if Game.state == "playing":
+                hud.set_time(Game.wave_time_left)
+                if arena != null and is_instance_valid(arena) and arena.boss_ref != null and is_instance_valid(arena.boss_ref) and arena.boss_ref.alive:
+                        hud.show_boss(true, arena.boss_ref.hp / arena.boss_ref.max_hp, arena.boss_ref._boss_name)
+                else:
+                        hud.show_boss(false)
+
+func _do_revive() -> void:
+        # تبلیغ تمام شد → شلغم برمی‌گردد!
+        Game.revive_used = true
+        _clear_overlay()
+        get_tree().paused = false
+        if arena == null or not is_instance_valid(arena) or arena.player == null or not is_instance_valid(arena.player):
+                _start_game()
+                return
+        var pl = arena.player
+        pl.dead = false
+        pl.invuln = 2.5
+        pl.velocity = Vector2.ZERO
+        pl.sprite.modulate = Color.WHITE
+        pl.sprite.self_modulate = Color.WHITE
+        pl.sprite.rotation = 0.0
+        pl.sprite.scale = Vector2(0.45, 0.45)
+        pl.sprite.position = Vector2(0, -6)
+        if is_instance_valid(pl.shadow):
+                pl.shadow.modulate.a = 1.0
+        var mx: float = Game.stat("max_hp")
+        Game.hp = mx * 0.5
+        Game.shield = Game.stat("max_shield")
+        Game.hp_changed.emit(Game.hp, mx)
+        Game.shield_changed.emit(Game.shield, Game.stat("max_shield"))
+        # پاک کردن اطراف شلغم — فرصت نفس‌گیری
+        for e in get_tree().get_nodes_in_group("enemies"):
+                if is_instance_valid(e) and e.alive and not e.is_boss:
+                        if e.global_position.distance_to(pl.global_position) < 420.0:
+                                e.take_damage(999999.0)
+        FX.shockwave(arena.fx_layer, pl.global_position, 460.0, Color(0.5, 1.0, 0.6, 0.85), 0.6)
+        FX.confetti(arena.fx_layer, pl.global_position, 30)
+        Sfx.play("evolve", 0.0)
+        Music.play_music("boss" if arena.is_boss_wave else "battle")
+        Game.state = "playing"
+        arena.wave_running = true
+        if hud != null and is_instance_valid(hud):
+                hud.show_banner("شلغم برگشت!")
+        if TouchControls.enabled and touch_controls == null:
+                _setup_touch_controls()
 
 func _continue_endless() -> void:
         _clear_overlay()
@@ -712,11 +739,10 @@ func _setup_touch_controls() -> void:
                 if Game.state == "playing":
                         Sfx.play("click", -6.0)
                         _pause_game())
-        touch_controls.ability_requested.connect(func():
+        # دکمهٔ راست — فقط حرکت سریع (دَش) با شارژ ۳۰ ثانیه‌ای
+        touch_controls.dash_requested.connect(func():
                 if arena != null and is_instance_valid(arena) and arena.player != null and is_instance_valid(arena.player):
-                        var p = arena.player
-                        if not p.dead and p.ability_cd <= 0.0:
-                                p._use_ability())
+                        arena.player.dash())
         add_child(touch_controls)
 
 func _show_pause_menu() -> void:
@@ -758,16 +784,6 @@ func _resume() -> void:
         Sfx.play("click", -6.0)
 
 # ─────────────── به‌روزرسانی HUD در فریم ───────────────
-func _process(_delta: float) -> void:
-        if hud == null or not is_instance_valid(hud):
-                return
-        if Game.state == "playing":
-                hud.set_time(Game.wave_time_left)
-                if arena != null and is_instance_valid(arena) and arena.boss_ref != null and is_instance_valid(arena.boss_ref) and arena.boss_ref.alive:
-                        hud.show_boss(true, arena.boss_ref.hp / arena.boss_ref.max_hp, arena.boss_ref._boss_name)
-                else:
-                        hud.show_boss(false)
-
 # ─────────────── تست خودکار (هدلس) ───────────────
 func _smoketest() -> void:
         print("[SMOKE] begin")
@@ -914,10 +930,10 @@ func _testsave() -> void:
         print("[TESTSAVE] begin")
         await get_tree().create_timer(0.4).timeout
         var ok := true
-        # ۱) شروع ران با بادمجان، رفتن به موج ۷ و وضعیت متمایز
+        # ۱) شروع ران با شلغم، رفتن به موج ۷ و وضعیت متمایز
         _clear_gameplay()
         Game.clear_run_save()
-        Game.char_id = "eggplant"
+        Game.char_id = "turnip"
         Game.new_run()
         Options.apply_difficulty()
         _build_run_scene()
@@ -941,7 +957,7 @@ func _testsave() -> void:
         var loaded := Game.load_run()
         ok = ok and loaded
         var wave_ok := Game.wave == 7
-        var char_ok := Game.char_id == "eggplant"
+        var char_ok := Game.char_id == "turnip"
         var mats_ok := Game.materials == mats_expected
         var w_ok := false
         for w in Game.weapons:
@@ -1003,10 +1019,6 @@ func _shots() -> void:
         DirAccess.make_dir_recursive_absolute(dir)
         await get_tree().create_timer(0.6).timeout
         await _snap(dir + "/01_menu.png")
-        _show_char_select(true)
-        await get_tree().create_timer(0.5).timeout
-        await _snap(dir + "/02_chars.png")
-        _clear_overlay()
         _start_game()
         await get_tree().create_timer(1.2).timeout
         # نمایش اسلحه‌های بازطراحی‌شده در میدان

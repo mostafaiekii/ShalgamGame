@@ -19,6 +19,7 @@ var combo_bar: ProgressBar
 var combo_row: HBoxContainer
 var biome_label: Label
 var wave_prog: ProgressBar
+var score_text: Label
 var ability_label: Label
 var ability_bar: ProgressBar
 
@@ -87,6 +88,24 @@ func _ready() -> void:
         mats_text.add_theme_constant_override("outline_size", 5)
         mats_box.add_child(mats_text)
 
+        # امتیاز — زیر فیروزه
+        var score_box := UIKit.hbox(8)
+        score_box.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+        score_box.anchor_left = 1.0; score_box.anchor_right = 1.0
+        score_box.offset_left = -230; score_box.offset_right = -18
+        score_box.offset_top = 56
+        root.add_child(score_box)
+        var score_ic := TextureRect.new()
+        score_ic.texture = load("res://assets/images/fx_star.png")
+        score_ic.custom_minimum_size = Vector2(26, 26)
+        score_ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+        score_ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        score_box.add_child(score_ic)
+        score_text = UIKit.label("۰", 22, UIKit.COL_GOLD, true)
+        score_text.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+        score_text.add_theme_constant_override("outline_size", 5)
+        score_box.add_child(score_text)
+
         # موج و تایمر — بالا وسط
         var wave_box := UIKit.vbox(0)
         wave_box.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -154,7 +173,7 @@ func _ready() -> void:
         ability_box.set_anchors_preset(Control.PRESET_TOP_RIGHT)
         ability_box.anchor_left = 1.0; ability_box.anchor_right = 1.0
         ability_box.offset_left = -240; ability_box.offset_right = -120
-        ability_box.offset_top = 58
+        ability_box.offset_top = 98
         root.add_child(ability_box)
         ability_label = UIKit.label("", 15, UIKit.COL_GOLD, true)
         ability_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -192,6 +211,7 @@ func _ready() -> void:
         Game.xp_changed.connect(func(_x, _n, _l): _update_xp())
         Game.wave_changed.connect(_on_wave_changed)
         Game.combo_changed.connect(_on_combo_changed)
+        Game.score_changed.connect(_on_score_changed)
 
 func _on_wave_changed(w: int) -> void:
         if Game.endless:
@@ -275,6 +295,14 @@ func _update_shield() -> void:
 func _update_mats() -> void:
         mats_text.text = Game.fa_num(Game.materials)
 
+func _on_score_changed(s: int) -> void:
+        score_text.text = Game.fa_num(s)
+        # پالس کوچک هنگام گرفتن امتیاز
+        score_text.pivot_offset = score_text.size / 2.0
+        var tw := score_text.create_tween()
+        tw.tween_property(score_text, "scale", Vector2(1.2, 1.2), 0.06).set_ease(Tween.EASE_OUT)
+        tw.tween_property(score_text, "scale", Vector2.ONE, 0.12).set_ease(Tween.EASE_OUT)
+
 func _update_xp() -> void:
         xp_bar.max_value = Game.xp_needed()
         xp_bar.value = Game.xp
@@ -343,7 +371,7 @@ func _update_ability_ui() -> void:
         ability_bar.value = 1.0 - cd_ratio
         if cd_ratio <= 0.0:
                 # روی دستگاه لمسی به دکمهٔ ⚡ اشاره می‌شود نه کلید Space
-                var hint := " ⚡" if TouchControls.enabled else " (Space)"
+                var hint := "" if TouchControls.enabled else " (Space)"
                 ability_label.text = aname + " — آماده!" + hint
                 ability_label.add_theme_color_override("font_color", UIKit.COL_GOLD)
         else:

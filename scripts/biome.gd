@@ -79,14 +79,16 @@ static func name_of(biome_id: int) -> String:
         return DEFS[biome_id]["name"]
 
 # ───────── اعمال بایوم روی میدان: تینت زمین + مه + ذرات محیطی ─────────
-# این تابع نودهای لازم را روی arena می‌سازد و برمی‌گرداند تا caller پاکشان کند
-static func apply(arena: Node2D, biome_id: int) -> Array:
+# این تابع نودهای لازم را می‌سازد و برمی‌گرداند تا caller پاکشان کند
+# screen_host: گره‌ای که مرکز صفحه را دنبال می‌کند — برای نقشهٔ بی‌نهایت
+static func apply(arena: Node2D, biome_id: int, screen_host: Node2D = null) -> Array:
         var def: Dictionary = DEFS[biome_id]
         var created: Array = []
         if arena == null or not is_instance_valid(arena):
                 return created
+        var host := arena if screen_host == null else screen_host
 
-        # ۱) اورلِی پس‌زمینهٔ بایوم (با کمرنگ کردن)
+        # ۱) اورلِی پس‌زمینهٔ بایوم (با کمرنگ کردن) — روی گرهٔ صفحه‌دنبال‌کن
         if def["bg_texture"] != "":
                 var bg := Sprite2D.new()
                 bg.texture = load(def["bg_texture"])
@@ -94,7 +96,7 @@ static func apply(arena: Node2D, biome_id: int) -> Array:
                 bg.position = Vector2.ZERO
                 bg.z_index = -9
                 bg.modulate = Color(1, 1, 1, 0.55)
-                arena.add_child(bg)
+                host.add_child(bg)
                 created.append(bg)
 
         # ۲) لایهٔ مه رنگی بالای همه (زیر FX) — Polygon2D برای رندر مطمئن زیر Node2D
@@ -104,7 +106,7 @@ static func apply(arena: Node2D, biome_id: int) -> Array:
                 Vector2(1280, 720), Vector2(-1280, 720)])
         fog.color = Color(def["fog_color"].r, def["fog_color"].g, def["fog_color"].b, def["fog_alpha"])
         fog.z_index = 8
-        arena.add_child(fog)
+        host.add_child(fog)
         created.append(fog)
 
         # ۳) ذرات محیطی
@@ -114,7 +116,7 @@ static func apply(arena: Node2D, biome_id: int) -> Array:
                 if p != null:
                         p.position = Vector2.ZERO
                         p.z_index = 7
-                        arena.add_child(p)
+                        host.add_child(p)
                         created.append(p)
                         p.emitting = true
 
@@ -127,7 +129,7 @@ static func apply(arena: Node2D, biome_id: int) -> Array:
                 storm_timer.autostart = true
                 arena.add_child(storm_timer)
                 storm_timer.timeout.connect(func():
-                        _lightning_flash(arena))
+                        _lightning_flash(host))
                 created.append(storm_timer)
 
         # ۵) ذره‌های آتش جهنم فلفلی — جرقه‌های پراکنده
@@ -140,8 +142,11 @@ static func apply(arena: Node2D, biome_id: int) -> Array:
                 arena.add_child(em)
                 em.timeout.connect(func():
                         if arena != null and is_instance_valid(arena):
+                                var base: Vector2 = Vector2.ZERO
+                                if arena.player != null and is_instance_valid(arena.player):
+                                        base = arena.player.global_position
                                 FX.burst(arena.fx_layer,
-                                        Vector2(randf_range(-1200, 1200), randf_range(-650, 650)),
+                                        base + Vector2(randf_range(-1200, 1200), randf_range(-650, 650)),
                                         Color(1.0, 0.45, 0.15, 0.8), 6, 120.0, 0.5, 0.8, -120.0))
                 created.append(em)
 

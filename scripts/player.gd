@@ -34,6 +34,11 @@ var ability_cd := 0.0
 var ability_cd_max := 1.0
 var _ability_ready_pinged := false
 
+# dash (fast move) — right button on mobile, 30s recharge
+var dash_cd := 0.0
+var dash_cd_max := 30.0
+var _dash_dir := Vector2.RIGHT   # last move direction — for standing dash
+
 # کندی (تار)
 var slow_t := 0.0
 var slow_f := 1.0
@@ -121,7 +126,7 @@ func _physics_process(delta: float) -> void:
         if tc != null and is_instance_valid(tc) and tc.move_vector.length_squared() > 0.02:
                 input = tc.move_vector.limit_length(1.0)
         input = input.normalized()
-        # جوی‌استیک لمسی دوقلو — جمع بردارهای هر دو استیک (چپ/راست)
+        # جوی‌استیک لمسی (چپ) — بردار حرکت چهارجهته
         if TouchControls.move_vec.length() > 0.05:
                 input = (input + TouchControls.move_vec).limit_length(1.0)
         # کندی تار
@@ -134,9 +139,15 @@ func _physics_process(delta: float) -> void:
                 velocity = velocity.move_toward(input * max_speed, ACCEL * delta)
         else:
                 velocity = velocity.move_toward(Vector2.ZERO, FRICTION * delta)
-        move_and_slide()
-        position.x = clampf(position.x, -1180, 1180)
-        position.y = clampf(position.y, -640, 640)
+        move_and_slide()   # نقشهٔ بی‌نهایت — بدون محدوده
+
+        # جهت دَش را ذخیره کن
+        if input.length() > 0.1:
+                _dash_dir = input.normalized()
+
+        # تایمرد دَش
+        if dash_cd > 0.0:
+                dash_cd -= delta
 
         Game.regen_tick(delta)
         if invuln > 0.0:
@@ -158,12 +169,12 @@ func _update_ability(delta: float) -> void:
                         _ability_ready_pinged = true
                         FX.shockwave(arena.fx_layer if arena != null and is_instance_valid(arena) else self,
                                 global_position, 44.0, Color(1.0, 0.85, 0.4, 0.5), 0.25)
-        var pressed := Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_E) or Input.is_key_pressed(KEY_SHIFT)
-        var tc = get_tree().get_first_node_in_group("touch_controls")
-        if tc != null and is_instance_valid(tc) and tc.ability_held:
-                pressed = true
+        # کیبورد: Space/E = قابلیت شلغم، Shift = دَش
+        var pressed := Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_E)
         if pressed and ability_cd <= 0.0 and not dead:
                 _use_ability()
+        if Input.is_key_pressed(KEY_SHIFT):
+                dash()
 
 func _use_ability() -> void:
         var cdef: Dictionary = Game.CHARS.get(Game.char_id, Game.CHARS["turnip"])
@@ -208,6 +219,30 @@ func _use_ability() -> void:
         var tw := create_tween()
         tw.tween_property(shield_ring, "scale", Vector2(0.75, 0.75), 0.15)
         tw.tween_property(shield_ring, "scale", Vector2(0.55, 0.55), 0.2)
+
+# ───────── حرکت سریع (دَش) — دکمهٔ راست موبایل، هر ۳۰ ثانیه ─────────
+func dash() -> bool:
+        if dead or dash_cd > 0.0 or Game.state != "playing":
+                return false
+        dash_cd = dash_cd_max
+        var dir := _dash_dir
+        velocity = dir * 1150.0
+        invuln = maxf(invuln, 0.45)
+        Sfx.play("dash", -2.0)
+        _vibrate(40)
+        if arena != null and is_instance_valid(arena):
+                FX.shockwave(arena.fx_layer, global_position, 60.0, Color(0.6, 0.95, 1.0, 0.7), 0.3)
+                for i in 6:
+                        FX.ghost(arena.fx_layer, sprite.texture,
+                                global_position + Vector2(0, -10) - dir * i * 26.0, 0.0,
+                                Vector2(BASE_SCALE, BASE_SCALE) * 0.9, Color(0.6, 0.95, 1.0, 0.5), 0.26)
+        return true
+
+# ویبرهٔ گوشی — فقط اگر در تنظیمات فعال باشد (روی دسکتاپ بی‌اثر)
+func _vibrate(ms: int = 60, amp := 0.7) -> void:
+        if not Options.vibration:
+                return
+        Input.vibrate_handheld(ms, amp)
 
 # کندی بازیکن (تار عنکبوت)
 func apply_slow(factor: float, dur: float) -> void:
@@ -304,8 +339,10 @@ func take_hit(raw_dmg: float) -> void:
         Anim.hurt(sprite, BASE_SCALE)
         spawn_number(str(Game.fa_num(int(result))), Color(1.0, 0.45, 0.45), true, "player")
         Sfx.play("hurt", -2.0)
+        # ویبرهٔ واقعی گوشی موقع دمیج خوردن شلغم
+        _vibrate(70 if raw_dmg >= 8.0 else 45, 0.8)
         if arena and arena.has_method("shake"):
-                arena.shake(10.0)
+                arena.shake(14.0 if raw_dmg >= 8.0 else 10.0)
                 FX.burst(arena.fx_layer, global_position + Vector2(0, -30), Color(1.0, 0.4, 0.4), 8, 160.0, 0.4, 0.7)
                 FX.screen_flash(arena, Color(1.0, 0.2, 0.2, 0.18), 0.2)
                 # آسیب سنگین: هیت‌استاپ کوتاه — وزن ضربه
@@ -317,6 +354,7 @@ func take_hit(raw_dmg: float) -> void:
 
 # افکت بصری وقتی شیلد ضربه را جذب می‌کند
 func _shield_hit_fx() -> void:
+        _vibrate(30, 0.4)
         sprite.modulate = Color(0.6, 0.85, 1.3)
         var tw := create_tween()
         tw.tween_property(sprite, "modulate", Color.WHITE, 0.25)
@@ -341,6 +379,7 @@ func spawn_number(text: String, color: Color, big := false, num_kind := "normal"
         arena.fx_layer.add_child(dn)
 
 func _die() -> void:
+        _vibrate(160, 1.0)
         dead = true
         Anim.death(sprite, BASE_SCALE, 0.7)
         if arena != null and is_instance_valid(arena):

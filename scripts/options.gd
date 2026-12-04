@@ -10,6 +10,7 @@ var difficulty := 1.0   # 0.7=آسان، 1.0=عادی، 1.3=سخت
 var master_volume := 1.0   # 0.0-1.0
 var music_volume := 0.7   # صدای موسیقی
 var screen_shake := true
+var vibration := true   # ویبرهٔ واقعی گوشی موقع دمیج خوردن
 var show_damage_numbers := true
 var particles_quality := 1.0   # 0.5=پایین، 1.0=عادی، 1.5=بالا
 
@@ -42,6 +43,7 @@ func load_options() -> void:
                 master_volume = float(parsed.get("master_volume", 1.0))
                 music_volume = float(parsed.get("music_volume", 0.7))
                 screen_shake = bool(parsed.get("screen_shake", true))
+                vibration = bool(parsed.get("vibration", true))
                 show_damage_numbers = bool(parsed.get("show_damage_numbers", true))
                 particles_quality = float(parsed.get("particles_quality", 1.0))
         apply_to_audio()
@@ -56,6 +58,7 @@ func save_options() -> void:
                 "master_volume": master_volume,
                 "music_volume": music_volume,
                 "screen_shake": screen_shake,
+                "vibration": vibration,
                 "show_damage_numbers": show_damage_numbers,
                 "particles_quality": particles_quality,
         }

@@ -331,9 +331,7 @@ func _physics_process(delta: float) -> void:
         else:
                 velocity = move + _kb
         _kb = _kb.move_toward(Vector2.ZERO, 900.0 * delta)
-        move_and_slide()
-        position.x = clampf(position.x, -1200, 1200)
-        position.y = clampf(position.y, -660, 660)
+        move_and_slide()   # نقشهٔ بی‌نهایت — بدون محدوده
 
         # آسیب تماسی — بمب‌گذار با انفجار می‌دهد، موش نمی‌گزد
         var contact: float = radius + 34.0
@@ -384,15 +382,9 @@ func _rat_ai(delta: float, player: Node2D, to_player: Vector2, dist: float) -> v
         if not _fleeing and _rat_life > 12.0:
                 _start_flee()
         if _fleeing:
-                # فرار به نزدیک‌ترین لبه
-                var edge := Vector2(signf(global_position.x), signf(global_position.y))
-                if absf(global_position.x) > absf(global_position.y):
-                        edge = Vector2(signf(global_position.x), 0)
-                else:
-                        edge = Vector2(0, signf(global_position.y))
-                velocity = edge * speed * 1.2
-                # اگر از میدان بیرون رفت — با فیروزه‌های دزدیده!
-                if absf(global_position.x) > 1210 or absf(global_position.y) > 670:
+                # فرار از بازیکن — دورتر از ۱۴۰۰ پیکسل محو می‌شود
+                velocity = -to_player.normalized() * speed * 1.2
+                if dist > 1400.0:
                         _rat_escape()
                 return
         # دنبال نزدیک‌ترین فیروزهٔ آزاد
@@ -600,8 +592,6 @@ func _do_summon() -> void:
         var t := "fly" if Game.wave >= 8 else "worm"
         for i in 2:
                 var pos := global_position + Vector2(randf_range(-70, 70), randf_range(-70, 70))
-                pos.x = clampf(pos.x, -1180, 1180)
-                pos.y = clampf(pos.y, -640, 640)
                 arena.spawn_enemy(t, pos)
         FX.shockwave(_fx_parent(), global_position, 110.0, Color(0.75, 0.4, 1.0, 0.85), 0.45)
 
@@ -771,8 +761,6 @@ func _do_summon_boss() -> void:
         var m: String = edef.get("minion", "worm")
         for i in 3:
                 var pos := global_position + Vector2(randf_range(-110, 110), randf_range(-110, 110))
-                pos.x = clampf(pos.x, -1150, 1150)
-                pos.y = clampf(pos.y, -620, 620)
                 arena.spawn_enemy(m, pos)
         FX.shockwave(_fx_parent(), global_position, 140.0, Color(0.75, 0.4, 1.0, 0.85), 0.5)
 
@@ -835,8 +823,6 @@ func _do_meteor(player: Node2D) -> void:
         var n := 5 if not _enraged else 8
         for i in n:
                 var target: Vector2 = player.global_position + Vector2(randf_range(-170, 170), randf_range(-170, 170))
-                target.x = clampf(target.x, -1150, 1150)
-                target.y = clampf(target.y, -620, 620)
                 var b = Bullet.new()
                 b.setup_lob(global_position, target, 0.75 + 0.1 * i, dmg * 0.7, false,
                         100.0, 0.0, {}, "res://assets/images/bullet_enemy.png",
@@ -849,8 +835,6 @@ func _do_meteor(player: Node2D) -> void:
 func _do_teleport(player: Node2D) -> void:
         var ang := randf_range(0.0, TAU)
         var pos: Vector2 = player.global_position + Vector2.from_angle(ang) * 260.0
-        pos.x = clampf(pos.x, -1150, 1150)
-        pos.y = clampf(pos.y, -620, 620)
         global_position = pos
         FX.teleport_poof(_fx_parent(), pos, Color(0.6, 0.45, 1.0, 0.8))
         Sfx.play("zap", -6.0)
@@ -1054,6 +1038,8 @@ func _die() -> void:
         _clear_laser_sweep()
         Game.kills += 1
         Game.add_combo(1)
+        # امتیاز — کشتن دشمن (نخبه و باس بیشتر)
+        Game.add_score(60 if is_boss else (8 if elite else 2))
         var combo_bonus := Game.combo_bonus()
         if combo_bonus > 0:
                 Game.add_materials(combo_bonus)

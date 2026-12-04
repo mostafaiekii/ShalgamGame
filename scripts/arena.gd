@@ -11,8 +11,9 @@ const PickupScript := preload("res://scripts/pickup.gd")
 const CompanionScript := preload("res://scripts/companion.gd")
 const BulletScript := preload("res://scripts/bullet.gd")
 
-const ARENA_W := 2560.0
+const ARENA_W := 2560.0   # اندازهٔ بافت زمین (تایل تکرارشونده)
 const ARENA_H := 1440.0
+const GROUND_REGION := 3.0   # ۳×۳ تایل زمین همیشه دور بازیکن
 
 signal wave_started(wave: int, duration: float, biome_id: int, mod_id: int)
 signal wave_finished
@@ -28,6 +29,8 @@ var fx_layer: Node2D
 var companions_layer: Node2D
 var pickup_script = PickupScript
 var ground_sprite: Sprite2D
+var _screen_rig: Node2D   # گره‌ای که همیشه مرکز صفحه را دنبال می‌کند (مه/پس‌زمینه/فلش)
+var _leash_t := 1.0
 
 var wave_running := false
 var _time_left := 0.0
@@ -49,8 +52,10 @@ var _biome_nodes: Array = []
 var _bullet_pool: Array = []
 
 func _ready() -> void:
+        _screen_rig = Node2D.new()
+        _screen_rig.name = "ScreenRig"
+        add_child(_screen_rig)
         _build_ground()
-        _build_walls()
 
         enemies = Node2D.new(); enemies.name = "Enemies"; add_child(enemies)
         projectiles = Node2D.new(); projectiles.name = "Projectiles"; add_child(projectiles)
@@ -67,7 +72,9 @@ func _ready() -> void:
 
         camera = Camera2D.new()
         camera.zoom = Vector2(0.5, 0.5)
-        camera.position_smoothing_enabled = false
+        # دوربین نرم — با تأخیر کوتاه دنبال شلغم می‌رود (حس لطیف)
+        camera.position_smoothing_enabled = true
+        camera.position_smoothing_speed = 5.5
         add_child(camera)
         camera.make_current()
 
@@ -92,30 +99,11 @@ func _build_ground() -> void:
         ground_sprite.centered = true
         ground_sprite.position = Vector2.ZERO
         ground_sprite.z_index = -10
+        # نقشهٔ بی‌نهایت: بافت تکرارشونده — quad بزرگ دور بازیکن، UV ثابت در جهان
+        ground_sprite.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+        ground_sprite.region_enabled = true
+        ground_sprite.region_rect = Rect2(Vector2.ZERO, Vector2(ARENA_W * GROUND_REGION, ARENA_H * GROUND_REGION))
         add_child(ground_sprite)
-
-func _build_walls() -> void:
-        var walls := Node2D.new()
-        walls.name = "Walls"
-        add_child(walls)
-        var thickness := 60.0
-        var defs := [
-                [Vector2(0, -ARENA_H / 2 - thickness / 2 + 40), Vector2(ARENA_W + 200, thickness)],
-                [Vector2(0, ARENA_H / 2 + thickness / 2 - 40), Vector2(ARENA_W + 200, thickness)],
-                [Vector2(-ARENA_W / 2 - thickness / 2 + 40, 0), Vector2(thickness, ARENA_H + 200)],
-                [Vector2(ARENA_W / 2 + thickness / 2 - 40, 0), Vector2(thickness, ARENA_H + 200)],
-        ]
-        for d in defs:
-                var body := StaticBody2D.new()
-                body.collision_layer = 8
-                body.collision_mask = 0
-                body.position = d[0]
-                var shape := CollisionShape2D.new()
-                var rect := RectangleShape2D.new()
-                rect.size = d[1]
-                shape.shape = rect
-                body.add_child(shape)
-                walls.add_child(body)
 
 # ─────────────── بایوم ───────────────
 func _apply_biome(wave: int) -> void:
@@ -130,7 +118,7 @@ func _apply_biome(wave: int) -> void:
         var bdef: Dictionary = Biome.get_def(biome_id)
         if ground_sprite != null:
                 ground_sprite.modulate = bdef["ground_mod"]
-        var created: Array = Biome.apply(self, biome_id)
+        var created: Array = Biome.apply(self, biome_id, _screen_rig)
         _biome_nodes = created
         for e in get_tree().get_nodes_in_group("enemies"):
                 if is_instance_valid(e):
@@ -140,8 +128,8 @@ func _apply_biome(wave: int) -> void:
 func start_wave(w: int) -> void:
         Game.wave = w
         is_boss_wave = WaveMod.is_boss_wave(w)
-        # موج‌های کوتاه و پرتپش — باس‌ها بدون محدودیت زمان
-        Game.wave_duration = 45.0 if is_boss_wave else minf(20.0 + (w - 1) * 0.35, 45.0)
+        # موج‌های طولانی‌تر (درخواست کاربر) — باس‌ها بدون محدودیت زمان
+        Game.wave_duration = 60.0 if is_boss_wave else minf(30.0 + (w - 1) * 0.5, 65.0)
         _time_left = Game.wave_duration
         wave_running = true
         _spawn_t = 0.6
@@ -165,6 +153,10 @@ func start_wave(w: int) -> void:
                 Music.play_music(mname)
         wave_started.emit(w, Game.wave_duration, biome_id, mod_id)
         Game.wave_changed.emit(w)
+        # دوربین فوری روی شلغم بنشیند (بدون پن از مرکز)
+        if camera != null:
+                camera.global_position = player.global_position
+                camera.reset_smoothing()
 
 func _spawn_boss(w: int) -> void:
         var boss_id: String = Game.boss_for_wave(w)
@@ -212,7 +204,8 @@ func _process(delta: float) -> void:
         _spawn_t -= delta
         var interval: float = maxf(0.35, 1.15 - Game.wave * 0.011)
         var mod_def: Dictionary = WaveMod.get_def(mod_id)
-        var max_alive: int = int(minf(24 + Game.wave * 2, 95) * float(mod_def["count_mul"]))
+        var alive_cap := 64.0 if OS.has_feature("mobile") else 95.0
+        var max_alive: int = int(minf(24 + Game.wave * 2, alive_cap) * float(mod_def["count_mul"]))
         if is_boss_wave:
                 max_alive = int(max_alive * 0.5)
         if _spawn_t <= 0.0 and alive_enemies() < max_alive:
@@ -223,8 +216,6 @@ func _process(delta: float) -> void:
                         if mod_id == WaveMod.ID.AMBUSH and randf() < 0.4 and player != null:
                                 var ang := randf_range(0.0, TAU)
                                 var apos := player.global_position + Vector2.from_angle(ang) * randf_range(380.0, 520.0)
-                                apos.x = clampf(apos.x, -1180, 1180)
-                                apos.y = clampf(apos.y, -640, 640)
                                 _spawn_ambush(_pick_type(), apos)
                                 continue
                         var pos := cluster_point + Vector2(randf_range(-60, 60), randf_range(-60, 60)) if mod_id == WaveMod.ID.SWARM else _edge_point(60.0)
@@ -256,8 +247,6 @@ func _event_gold_rain() -> void:
                 var p = pickup_script.new()
                 p.setup("material")
                 var pos := player.global_position + Vector2(randf_range(-320, 320), randf_range(-260, 260))
-                pos.x = clampf(pos.x, -1150, 1150)
-                pos.y = clampf(pos.y, -610, 610)
                 p.position = pos
                 pickups.add_child(p)
                 # درخشش فرود
@@ -276,9 +265,10 @@ func _event_elite_squad() -> void:
 func _spawn_ambush(type: String, pos: Vector2, force_elite := false) -> void:
         FX.shockwave(fx_layer, pos, 70.0, Color(1.0, 0.35, 0.3, 0.9), 0.45)
         var tree := get_tree()
+        var me := self
         tree.create_timer(0.45).timeout.connect(func():
-                if is_instance_valid(self) and wave_running and Game.state == "playing":
-                        var e = spawn_enemy(type, pos)
+                if is_instance_valid(me) and me.wave_running and Game.state == "playing":
+                        var e = me.spawn_enemy(type, pos)
                         if force_elite and e != null and is_instance_valid(e) and not e.is_boss:
                                 e.elite = true
                                 e.setup(e.etype, Game.wave, true)
@@ -288,17 +278,21 @@ func _pick_type() -> String:
         return WaveMod.pick_type(mod_id, Game.wave)
 
 func _edge_point(min_dist: float) -> Vector2:
+        # اسپاون در حلقهٔ دور شلغم — فقط بیرون کادر دید (نقشهٔ بی‌نهایت)
+        var base := Vector2.ZERO
+        if player != null and is_instance_valid(player):
+                base = player.global_position
         for attempt in 12:
                 var side := randi() % 4
-                var p := Vector2.ZERO
+                var p := base
                 match side:
-                        0: p = Vector2(randf_range(-ARENA_W / 2 + 120, ARENA_W / 2 - 120), -ARENA_H / 2 + 90)
-                        1: p = Vector2(randf_range(-ARENA_W / 2 + 120, ARENA_W / 2 - 120), ARENA_H / 2 - 90)
-                        2: p = Vector2(-ARENA_W / 2 + 90, randf_range(-ARENA_H / 2 + 120, ARENA_H / 2 - 120))
-                        3: p = Vector2(ARENA_W / 2 - 90, randf_range(-ARENA_H / 2 + 120, ARENA_H / 2 - 120))
-                if player == null or p.distance_to(player.global_position) > min_dist:
+                        0: p = base + Vector2(randf_range(-1420, 1420), -randf_range(830, 930))
+                        1: p = base + Vector2(randf_range(-1420, 1420), randf_range(830, 930))
+                        2: p = base + Vector2(-randf_range(1330, 1500), randf_range(-760, 760))
+                        3: p = base + Vector2(randf_range(1330, 1500), randf_range(-760, 760))
+                if p.distance_to(base) > min_dist:
                         return p
-        return Vector2(0, -ARENA_H / 2 + 90)
+        return base + Vector2(0, -900)
 
 func spawn_enemy(type: String, pos: Vector2) -> CharacterBody2D:
         var e = EnemyScript.new()
@@ -324,15 +318,7 @@ func force_wave_end() -> void:
         if not wave_running:
                 return
         wave_running = false
-        var collected := 0
-        for p in get_tree().get_nodes_in_group("pickups"):
-                if is_instance_valid(p):
-                        if p.kind == "material":
-                                collected += 1
-                        p.queue_free()
-        if collected > 0:
-                Game.add_materials(collected)
-                Game.add_xp(collected)
+        # برداشت مجانی حذف شد — فیروزه فقط با جمع کردن واقعی امتیاز می‌دهد
         Game.add_materials(int(Game.stat("harvesting")))
         for e in get_tree().get_nodes_in_group("enemies"):
                 if is_instance_valid(e):
@@ -349,16 +335,7 @@ func on_boss_died() -> void:
         boss_died.emit()
         if wave_running:
                 wave_running = false
-                # جمع‌آوری فیروزه‌های باقی‌مانده
-                var collected := 0
-                for p in get_tree().get_nodes_in_group("pickups"):
-                        if is_instance_valid(p):
-                                if p.kind == "material":
-                                        collected += 1
-                                p.queue_free()
-                if collected > 0:
-                        Game.add_materials(collected)
-                        Game.add_xp(collected)
+                # فیروزه‌های زمین می‌مانند — فقط با دویدن جمع می‌شوند
                 for e in get_tree().get_nodes_in_group("enemies"):
                         if is_instance_valid(e) and not e.is_boss:
                                 e.queue_free()
@@ -382,6 +359,26 @@ func shake(amount: float) -> void:
 func _physics_process(delta: float) -> void:
         if camera == null:
                 return
+        # نقشهٔ بی‌نهایت — دوربین همیشه روی شلغم، با اسموث نرم
+        if player != null and is_instance_valid(player):
+                camera.global_position = player.global_position
+                # زمین تکرارشونده: quad دور بازیکن، UV چسبیده به جهان
+                if ground_sprite != null:
+                        ground_sprite.global_position = player.global_position
+                if _screen_rig != null:
+                        _screen_rig.global_position = camera.get_screen_center_position()
+        # دشمن‌های خیلی دور را به حلقهٔ دور بازیکن برگردان (تعقیب بی‌پایان)
+        _leash_t -= delta
+        if _leash_t <= 0.0 and wave_running and Game.state == "playing":
+                _leash_t = 1.0
+                if player != null and is_instance_valid(player):
+                        var ppos: Vector2 = player.global_position
+                        for e in get_tree().get_nodes_in_group("enemies"):
+                                if not is_instance_valid(e) or not e.alive or e.is_boss or e.spawning:
+                                        continue
+                                if e.global_position.distance_to(ppos) > 2600.0:
+                                        e.global_position = _edge_point(0.0)
+                                        FX.puff(fx_layer, e.global_position, Color(0.8, 0.78, 0.8, 0.5), 4)
         if _shake > 0.0:
                 _shake = maxf(0.0, _shake - 40.0 * delta)
                 camera.offset = Vector2(randf_range(-_shake, _shake), randf_range(-_shake, _shake))
