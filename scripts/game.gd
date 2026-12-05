@@ -13,6 +13,7 @@ signal wave_changed(wave: int)
 signal player_hurt(dmg: int)
 signal player_healed(amount: int)
 signal combo_changed(combo: int, ratio: float)
+signal combo_reward(milestone: int)
 signal score_changed(score: int)
 
 enum { K_COMMON, K_MELEE, K_RANGED } # نوع اسلحه: سرد/گرم
@@ -494,6 +495,7 @@ var combo_best := 0
 var combo_timer := 0.0
 var combo_window := COMBO_WINDOW
 var combo_bonus_mul := 1.0
+var _combo_rewarded: Array[int] = []   # مilestoneهای پاداش‌گرفتهٔ رشتهٔ فعلی
 
 # ---------------- سیو: پیش‌رفت متا ----------------
 var meta := {
@@ -548,6 +550,7 @@ func new_run(new_char := "") -> void:
         combo_timer = 0.0
         combo_window = COMBO_WINDOW
         combo_bonus_mul = 1.0
+        _combo_rewarded.clear()
         hp = stats["max_hp"] * (1.2 if difficulty < 0.85 else 1.0)
 
 func stat(key: String) -> float:
@@ -662,22 +665,31 @@ func add_xp(n: int) -> void:
                 leveled_up.emit(pending_levels)
 
 # ---------------- کامبو ----------------
+const COMBO_MILESTONES: Array[int] = [15, 30, 60, 100]
+
 func add_combo(n: int) -> void:
         combo += n
         if combo > combo_best:
                 combo_best = combo
         combo_timer = combo_window
+        # پاداش کامبو — رسیدن به مilestoneهای رشتهٔ کشتار، قلب جایزه می‌دهد
+        for m in COMBO_MILESTONES:
+                if combo >= m and not _combo_rewarded.has(m):
+                        _combo_rewarded.append(m)
+                        combo_reward.emit(m)
         combo_changed.emit(combo, 1.0)
 
 func break_combo() -> void:
         if combo > 0:
                 combo = 0
                 combo_timer = 0.0
+                _combo_rewarded.clear()
                 combo_changed.emit(0, 0.0)
 
 func reset_combo() -> void:
         combo = 0
         combo_timer = 0.0
+        _combo_rewarded.clear()
         combo_changed.emit(0, 0.0)
 
 func combo_tick(delta: float) -> void:
@@ -687,6 +699,7 @@ func combo_tick(delta: float) -> void:
         if combo_timer <= 0.0:
                 combo = 0
                 combo_timer = 0.0
+                _combo_rewarded.clear()
                 combo_changed.emit(0, 0.0)
         else:
                 combo_changed.emit(combo, clampf(combo_timer / combo_window, 0.0, 1.0))

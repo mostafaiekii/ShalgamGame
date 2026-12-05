@@ -12,6 +12,7 @@ var stage := "boot"
 var frames := 0
 var pos_start := Vector2.ZERO
 var pos_mid := Vector2.ZERO
+var _hearts_before := 0
 var results: Array[String] = []
 var fails := 0
 
@@ -71,6 +72,23 @@ func _process(_delta: float) -> bool:
 				var player = arena.get("player")
 				var inv: float = player.get("invuln")
 				_record("invuln decay: %.2f (must be < 0.4 = not stuck)" % inv, inv < 0.4)
+				# تست پاداش کامبو — رسیدن به مilestone 15 باید قلب بیندازد
+				var game = root.get_node("/root/Game")
+				_hearts_before = 0
+				for c in (arena.get("pickups") as Node).get_children():
+					if c.get("kind") == "heart":
+						_hearts_before += 1
+				game.add_combo(15)
+				frames = 0
+				stage = "test_combo_reward"
+		"test_combo_reward":
+			if frames == 5:
+				var hearts := 0
+				for c in (arena.get("pickups") as Node).get_children():
+					if c.get("kind") == "heart":
+						hearts += 1
+				_record("combo reward: hearts %d -> %d (milestone 15 drops a heart)" % [_hearts_before, hearts],
+						hearts > _hearts_before)
 				_finish()
 				return true
 	return false

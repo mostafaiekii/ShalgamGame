@@ -162,7 +162,7 @@ func _show_menu() -> void:
                 best_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
                 right.add_child(best_l)
 
-        var footer := UIKit.label("نسخهٔ ۲.۵ • گودوت ۴ • صداها: Kenney & OpenGameArt (CC0)", 14, Color(0.7, 0.72, 0.78))
+        var footer := UIKit.label("نسخهٔ ۲.۶ • گودوت ۴ • صداها: Kenney & OpenGameArt (CC0)", 14, Color(0.7, 0.72, 0.78))
         footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
         right.add_child(footer)
 

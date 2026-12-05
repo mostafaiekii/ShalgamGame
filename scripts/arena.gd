@@ -84,6 +84,10 @@ func _ready() -> void:
 
         _apply_biome(1)
 
+        # جلوه‌های پاداش — لول‌آپ انفجاری و قلب جایزهٔ کامبو
+        Game.leveled_up.connect(_on_leveled_up)
+        Game.combo_reward.connect(_on_combo_reward)
+
 # ───────── استخر گلوله ─────────
 func get_bullet() -> Node2D:
         while _bullet_pool.size() > 0:
@@ -333,6 +337,16 @@ func force_wave_end() -> void:
         wave_finished.emit()
 
 func on_boss_died() -> void:
+        # جشن نابودی باس — فلاش طلایی + موج انفجاری + بارش فیروزهٔ جایزه
+        if boss_ref != null and is_instance_valid(boss_ref):
+                var bpos: Vector2 = boss_ref.global_position
+                FX.shockwave(fx_layer, bpos, 320.0, Color(1.0, 0.85, 0.4, 0.9), 0.8)
+                FX.screen_flash(self, Color(1.0, 0.9, 0.5, 0.35), 0.5)
+                for i in 18:
+                        var gp = pickup_script.new()
+                        gp.setup("material")
+                        gp.position = bpos + Vector2.from_angle(randf_range(0.0, TAU)) * randf_range(30.0, 130.0)
+                        pickups.add_child(gp)
         # اول سیگنال باس — بعد بستن موج (main تصمیم می‌گیرد پیروزی یا فروشگاه)
         boss_died.emit()
         if wave_running:
@@ -347,6 +361,24 @@ func on_boss_died() -> void:
                 _bullet_pool.clear()
                 Sfx.play("waveend", 0.0)
                 wave_finished.emit()
+
+# ───────── جلوه‌های پاداش ─────────
+func _on_leveled_up(_n: int) -> void:
+        # انفجار طلایی لول‌آپ دور شلغم
+        if player == null or not is_instance_valid(player):
+                return
+        FX.shockwave(fx_layer, player.global_position, 110.0, Color(1.0, 0.85, 0.4, 0.7), 0.45)
+        FX.screen_flash(self, Color(1.0, 0.9, 0.5, 0.12), 0.25)
+
+func _on_combo_reward(m: int) -> void:
+        # قلب جایزهٔ کامبو — درست کنار شلغم می‌افتد
+        if player == null or not is_instance_valid(player):
+                return
+        var h = pickup_script.new()
+        h.setup("heart")
+        h.position = player.global_position + Vector2(randf_range(-60, 60), randf_range(-60, 60))
+        pickups.add_child(h)
+        FX.shockwave(fx_layer, player.global_position, 90.0, Color(1.0, 0.5, 0.6, 0.6), 0.4)
 
 func on_player_died() -> void:
         wave_running = false
