@@ -34,9 +34,14 @@ var ability_cd := 0.0
 var ability_cd_max := 1.0
 var _ability_ready_pinged := false
 
-# dash (fast move) — right button on mobile, 30s recharge
+# dash (fast move) — right button on mobile, 20s recharge; locked-speed run ≈5× old range
+const DASH_SPEED := 1150.0
+const DASH_T := 1.3          # مدت دَش قفل‌سرعت — دامنه ≈ ۱۵۰۰ پیکسل (۵ برابر حالت قبل)
 var dash_cd := 0.0
-var dash_cd_max := 30.0
+var dash_cd_max := 20.0
+var _dash_t := 0.0           # اگر > ۰ باشد سرعت دَش قفل است (اصطکاک اثر نمی‌کند)
+var _dash_vec := Vector2.RIGHT
+var _dash_ghost_t := 0.0
 var _dash_dir := Vector2.RIGHT   # last move direction — for standing dash
 var dash_ring: Sprite2D          # هالهٔ طلایی وقتی دَش شارژ است
 var _dash_was_ready := true
@@ -144,7 +149,19 @@ func _physics_process(delta: float) -> void:
                 if slow_t <= 0.0:
                         slow_f = 1.0
         var max_speed := 330.0 * (1.0 + Game.stat("speed_pct") / 100.0) * slow_f
-        if input != Vector2.ZERO:
+        if _dash_t > 0.0:
+                # دَش فعال — سرعت قفل می‌ماند تا کل دامنه طی شود؛ با جوی‌استیک می‌توان فرمان داد
+                _dash_t -= delta
+                if input != Vector2.ZERO:
+                        _dash_vec = input.normalized()
+                velocity = _dash_vec * DASH_SPEED
+                _dash_ghost_t -= delta
+                if _dash_ghost_t <= 0.0 and arena != null and is_instance_valid(arena):
+                        _dash_ghost_t = 0.07
+                        FX.ghost(arena.fx_layer, sprite.texture,
+                                global_position + Vector2(0, -10), 0.0,
+                                Vector2(BASE_SCALE, BASE_SCALE) * 0.9, Color(0.6, 0.95, 1.0, 0.5), 0.24)
+        elif input != Vector2.ZERO:
                 velocity = velocity.move_toward(input * max_speed, ACCEL * delta)
         else:
                 velocity = velocity.move_toward(Vector2.ZERO, FRICTION * delta)
@@ -257,7 +274,10 @@ func dash() -> bool:
                 return false
         dash_cd = dash_cd_max
         var dir := _dash_dir
-        velocity = dir * 1150.0
+        _dash_vec = dir
+        _dash_t = DASH_T
+        _dash_ghost_t = 0.0
+        velocity = dir * DASH_SPEED
         invuln = maxf(invuln, 0.45)
         Sfx.play("dash", -2.0)
         _vibrate(40)

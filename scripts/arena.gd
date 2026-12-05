@@ -168,7 +168,8 @@ func start_wave(w: int) -> void:
 
 func _spawn_boss(w: int) -> void:
         var boss_id: String = Game.boss_for_wave(w)
-        boss_ref = spawn_enemy(boss_id, _edge_point(300.0))
+        # نزدیک لبهٔ دید — باس همان اول تقریباً دیده می‌شود (بند لش هم نگهش می‌دارد)
+        boss_ref = spawn_enemy(boss_id, _edge_point(120.0))
         boss_ref.arena = self
         Sfx.play("siren", 0.0)
         Sfx.play("roar", -2.0)

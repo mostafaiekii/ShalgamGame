@@ -30,6 +30,9 @@ const SPLAT_COLOR := {
 var etype := "worm"
 var edef: Dictionary
 var is_boss := false
+# بند لش باس — دشمنِ باید-کشته‌شون هرگز از دید بازیکن گم نمی‌شود (باگ موج ۱۰)
+const BOSS_LEASH := 620.0    # در زوم ۰.۵ همیشه داخل کادر دید است
+const BOSS_RECALL := 950.0   # farther than this → فراخوان فوری کنار بازیکن
 var max_hp := 10.0
 var hp := 10.0
 var dmg := 3.0
@@ -333,6 +336,14 @@ func _physics_process(delta: float) -> void:
         _kb = _kb.move_toward(Vector2.ZERO, 900.0 * delta)
         move_and_slide()   # نقشهٔ بی‌نهایت — بدون محدوده
 
+        # فراخوان باس — اگر به هر دلیل (شارژ/پرانش/عقب‌ماندگی) خیلی دور شد، کنار بازیکن برمی‌گردد
+        if is_boss and player != null and is_instance_valid(player):
+                var pd: Vector2 = global_position - player.global_position
+                if pd.length() > BOSS_RECALL:
+                        global_position = player.global_position + pd.normalized() * BOSS_LEASH
+                        FX.teleport_poof(_fx_parent(), global_position, Color(0.6, 0.45, 1.0, 0.8))
+                        Sfx.play("zap", -6.0)
+
         # آسیب تماسی — بمب‌گذار با انفجار می‌دهد، موش نمی‌گزد
         var contact: float = radius + 34.0
         if alive and dist < contact and _contact_cd <= 0.0 and not _charging \
@@ -616,7 +627,11 @@ func _boss_ai(delta: float, player: Node2D, to_player: Vector2, dist: float) -> 
 
         match _pat_state:
                 "idle":
-                        velocity = to_player.normalized() * speed
+                        # بند لش — اگر بازیکن بدود، باس با سرعت جبرانی دنبال می‌کند (همیشه در دید)
+                        if dist > BOSS_LEASH:
+                                velocity = to_player.normalized() * minf(dist * 1.5, 1500.0)
+                        else:
+                                velocity = to_player.normalized() * speed
                         _boss_timer -= delta
                         if _boss_timer <= 0.0 and not _charging:
                                 _start_next_pattern(player, to_player, dist)

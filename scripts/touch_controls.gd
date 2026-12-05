@@ -19,7 +19,7 @@ const BASE_RADIUS := 110.0
 const KNOB_RADIUS := 48.0
 const DASH_RADIUS := 62.0
 const PAUSE_RADIUS := 40.0
-const DASH_CD := 30.0
+const DASH_CD := 20.0
 
 var base_left := Vector2.ZERO
 var pos_dash := Vector2.ZERO
