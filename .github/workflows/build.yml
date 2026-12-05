@@ -114,95 +114,76 @@ jobs:
           /home/runner/godot/godot --headless --export-release "Android" \
             "export/android/ShalgamGame-unsigned.apk" 2>&1 | tail -20
 
-      - name: Shrink APK (strip native libs + recompress)
+      - name: Verify APK installability (manifest + native libs — v2.4.1 bug gate)
         shell: bash
         run: |
           set -e
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          APK=export/android/ShalgamGame-unsigned.apk
+          echo "--- badging ---"
+          BADGE=$($BT/aapt dump badging $APK)
+          echo "$BADGE" | grep -E "^package|sdkVersion|targetSdkVersion|native-code"
+          echo "$BADGE" | grep -q "versionCode='6'"      || { echo "FATAL: versionCode != 6";    exit 1; }
+          echo "$BADGE" | grep -q "versionName='2.4.2'"  || { echo "FATAL: versionName != 2.4.2"; exit 1; }
+          echo "$BADGE" | grep -q "sdkVersion:'21'"      || { echo "FATAL: minSdk != 21 (Android 5+ support lost)"; exit 1; }
+          echo "$BADGE" | grep -q "targetSdkVersion:'34'" || { echo "FATAL: targetSdk != 34"; exit 1; }
+          echo "$BADGE" | grep -q "native-code:.*arm64-v8a"   || { echo "FATAL: arm64-v8a missing";   exit 1; }
+          echo "$BADGE" | grep -q "native-code:.*armeabi-v7a" || { echo "FATAL: armeabi-v7a missing"; exit 1; }
+          echo "$BADGE" | grep -q "uses-permission: 'android.permission.VIBRATE'" \
+            || { echo "FATAL: VIBRATE permission missing"; exit 1; }
+          echo "--- extractNativeLibs must be true (libs ship compressed) ---"
+          $BT/aapt dump xmltree $APK AndroidManifest.xml | grep "extractNativeLibs"
+          $BT/aapt dump xmltree $APK AndroidManifest.xml | grep -q "extractNativeLibs.*0xffffffff" \
+            || { echo "FATAL: extractNativeLibs != true — installer would reject compressed .so (the v2.4.1 install bug)"; exit 1; }
+          echo "--- native libs must be DEFLATE-compressed ---"
           python3 - <<'PY'
-          import zipfile, shutil, os, glob, subprocess
-          src = "export/android/ShalgamGame-unsigned.apk"
-          tmp = "export/android/_shrink"
-          shutil.rmtree(tmp, ignore_errors=True)
-          os.makedirs(tmp)
-          with zipfile.ZipFile(src) as z:
-              z.extractall(tmp)
-          # حذف سیمبل‌های دیباگ از کتابخانه‌های نیتیو (۱۳۹MB -> حدود ۵۰MB)
-          strip = None
-          cands = sorted(glob.glob(os.environ.get("ANDROID_HOME", "") +
-              "/ndk/*/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"))
-          if cands:
-              strip = cands[-1]
-          elif os.path.exists("/usr/bin/strip"):
-              strip = "/usr/bin/strip"
-          if strip:
-              for so in glob.glob(tmp + "/lib/**/*.so", recursive=True):
-                  subprocess.run([strip, "--strip-unneeded", so], check=False)
-                  print("stripped:", os.path.basename(so))
-          else:
-              print("WARNING: no strip tool found")
-          # بازبسته‌بندی با فشرده‌سازی (resources.arsc باید STORED بماند)
-          out = "export/android/ShalgamGame-shrunk.apk"
-          if os.path.exists(out):
-              os.remove(out)
-          with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-              for root, _, files in os.walk(tmp):
-                  for f in files:
-                      p = os.path.join(root, f)
-                      arc = os.path.relpath(p, tmp)
-                      ct = zipfile.ZIP_STORED if arc == "resources.arsc" else zipfile.ZIP_DEFLATED
-                      z.write(p, arc, compress_type=ct)
-          print("shrunk APK:", os.path.getsize(out), "bytes")
-          shutil.rmtree(tmp, ignore_errors=True)
-          shutil.move(out, src)
-          PY
-
-      - name: Verify APK manifest (VIBRATE + version)
-        shell: bash
-        run: |
-          python3 - <<'PY'
-          import zipfile, struct, sys
+          import zipfile, sys
           z = zipfile.ZipFile("export/android/ShalgamGame-unsigned.apk")
-          mf = z.read("AndroidManifest.xml")
-          ofs = 8
-          strs = []
-          while ofs < len(mf):
-              ctype, hsize, size = struct.unpack_from("<HHI", mf, ofs)
-              if ctype == 0x0001:
-                  string_count, style_count, flags, strings_start, styles_start = struct.unpack_from("<IIIII", mf, ofs + 8)
-                  base = ofs + strings_start
-                  for i in range(string_count):
-                      off = struct.unpack_from("<I", mf, ofs + 28 + 4 * i)[0]
-                      p = base + off
-                      ln = struct.unpack_from("<H", mf, p)[0]
-                      strs.append(mf[p + 2:p + 2 + 2 * ln].decode("utf-16-le"))
-                  break
-              ofs += size
-          ok = True
-          if not any("VIBRATE" in s for s in strs):
-              print("FAIL: android.permission.VIBRATE missing from manifest"); ok = False
-          if not any(s == "2.4.1" for s in strs):
-              print("FAIL: versionName 2.4.1 missing"); ok = False
-          abis = set(n.split("/")[1] for n in z.namelist() if n.startswith("lib/"))
-          print("ABIs:", sorted(abis))
-          if not {"arm64-v8a", "armeabi-v7a"} <= abis:
-              print("FAIL: missing required ABIs"); ok = False
-          print("MANIFEST CHECK:", "OK" if ok else "FAILED")
-          sys.exit(0 if ok else 1)
+          sos = [i for i in z.infolist() if i.filename.endswith(".so")]
+          for i in sos:
+              print("  %-45s comp=%d %dMB -> %dMB" % (i.filename, i.compress_type,
+                    i.file_size // 1048576, i.compress_size // 1048576))
+          bad = [i.filename for i in sos if i.compress_type != zipfile.ZIP_DEFLATED]
+          if bad:
+              print("FATAL: uncompressed .so found:", bad); sys.exit(1)
+          if not sos:
+              print("FATAL: no native libs found"); sys.exit(1)
+          print("PACKAGING GATE: OK")
           PY
 
-      - name: Sign Android APK
+      - name: Sign Android APK (v1 + v2 explicit — installs on Android 5..15)
         shell: bash
         run: |
+          set -e
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
           echo "using build-tools: $BT"
           $BT/zipalign -f -p 4 export/android/ShalgamGame-unsigned.apk export/android/ShalgamGame-aligned.apk
           $BT/apksigner sign \
+            --v1-scheme-enabled true --v2-scheme-enabled true --v3-scheme-enabled true \
             --ks android/shalgam-release.keystore \
             --ks-key-alias shalgam \
             --ks-pass pass:shalgam2026 --key-pass pass:shalgam2026 \
             --out export/ShalgamGame-android.apk export/android/ShalgamGame-aligned.apk
-          $BT/apksigner verify export/ShalgamGame-android.apk
-          echo "APK signed and verified"
+          echo "--- apksigner verify --verbose ---"
+          VOUT=$($BT/apksigner verify --verbose export/ShalgamGame-android.apk)
+          echo "$VOUT"
+          echo "$VOUT" | grep -qi "^Verifies" \
+            || { echo "FATAL: APK does not verify"; exit 1; }
+          echo "$VOUT" | grep -qi "v1 scheme: true" \
+            || { echo "FATAL: v1 scheme missing — Android 5/6 would reject"; exit 1; }
+          echo "$VOUT" | grep -qi "v2 scheme: true" \
+            || { echo "FATAL: v2 scheme missing — Android 11+ would reject this APK"; exit 1; }
+          # double-check v2 signing block bytes (independent of apksigner)
+          python3 - <<'PY'
+          import struct, sys
+          data = open("export/ShalgamGame-android.apk", "rb").read()
+          eocd = data.rfind(b"PK\x05\x06")
+          cd_off = struct.unpack_from("<I", data, eocd + 16)[0]
+          ok = data[cd_off - 16:cd_off] == b"APK Sig Block 42"
+          print("v2 signing block magic present:", ok)
+          sys.exit(0 if ok else 1)
+          PY
+          echo "APK signed (v1+v2) and verified"
           ls -la export/ShalgamGame-android.apk
 
       - name: Upload artifact
@@ -227,10 +208,17 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'latest' }}
-          name: "شلغم جنگجو — نسخهٔ ۲.۴.۱ (رفع حرکت و دَش + امتیاز منطقی + حجم کمتر)"
+          name: "شلغم جنگجو — نسخهٔ ۲.۴.۲ (رفع مشکل نصب)"
           body: |
             ## دانلود نسخهٔ اندروید
             - **ShalgamGame-android.apk** — نصب مستقیم (ARMv7 + ARM64 — از منابع ناشناس اجازهٔ نصب بدهید)
+
+            ## نسخهٔ ۲.۴.۲ — رفع مشکل نصب (مهم!)
+            - **چرا نسخهٔ قبل نصب نمی‌شد؟** مانیفست می‌گفت «کتابخانه‌ها لازم نیست استخراج شوند» ولی خود فایل‌ها فشرده بودند؛ نصب‌کنندهٔ اندروید این ترکیب متناقض را همان اول رد می‌کرد. حالا گرادلی خودش کتابخانه‌ها را فشرده می‌کند و مانیفست هم هماهنگ است — نصب می‌شود.
+            - **اندروید ۵ به بالا** پشتیبانی می‌شود (حداقل نسخهٔ اندروید از ۲۴ به ۲۱ برگشت)
+            - **امضای v1+v2 صراحتاً بررسی می‌شود** — نصب روی اندروید ۵ تا ۱۵
+            - حجم همان حدود ۷۰ مگابایت ماند
+            - **اگر باز نصب نشد:** اول نسخهٔ قبلی شلغم را پاک کنید؛ بعد به مرورگر یا فایل‌منیجری که با آن دانلود می‌کنید اجازهٔ «نصب از منابع ناشناس» بدهید
 
             ## نسخهٔ ۲.۴.۱ — رفع باگ‌های اصلی
             - **رفع باگ حرکت**: دکمهٔ لمسی چپ حالا واقعاً شلغم را به هر ۴ طرف حرکت می‌دهد
