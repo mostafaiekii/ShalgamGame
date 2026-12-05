@@ -162,7 +162,7 @@ func _show_menu() -> void:
                 best_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
                 right.add_child(best_l)
 
-        var footer := UIKit.label("نسخهٔ ۲.۴ • گودوت ۴ • صداها: Kenney & OpenGameArt (CC0)", 14, Color(0.7, 0.72, 0.78))
+        var footer := UIKit.label("نسخهٔ ۲.۵ • گودوت ۴ • صداها: Kenney & OpenGameArt (CC0)", 14, Color(0.7, 0.72, 0.78))
         footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
         right.add_child(footer)
 
@@ -357,6 +357,7 @@ func _start_game() -> void:
         _clear_overlay()
         if Game.state == "playing" and arena != null and is_instance_valid(arena):
                 return   # جلوگیری از شروع دوباره وسط بازی
+        _clear_gameplay()   # پاک‌سازی کامل ران قبلی — رفع انباشت آرنا/HUD/کنترل لمس در «تلاش دوباره»
         Game.clear_run_save()   # شروع تازه = پاک کردن سیو ران قبلی
         Game.new_run()
         Options.apply_difficulty()
@@ -497,7 +498,9 @@ func _stats_text() -> String:
                 Game.fa_num(Game.level), Game.fa_num(Game.combo_best)]
 
 func _end_panel(title: String, title_color: Color, sub: String, win: bool) -> void:
-        var root := _make_overlay(20, true)
+        # مهم: درخت در پایان بازی مکث نیست؛ اگر لایه WHEN_PAUSED ساخته شود
+        # دکمه‌ها کور می‌شوند (باگ «پنجرهٔ مرگ که هیچ دکمه‌ای کار نمی‌کرد»)
+        var root := _make_overlay(20, false)
         var dim := ColorRect.new()
         dim.color = Color(0, 0, 0, 0.75)
         dim.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -548,12 +551,14 @@ var _revive_countdown: Label = null
 var _revive_bar: ProgressBar = null
 var _revive_t := 0.0
 var _revive_running := false
+var _over_reason := "شلغم به قابلمه رسید..."   # دلیل آخرین مرگ — برای برگشت از لغو تبلیغ
 
 func _show_revive_ad() -> void:
         Sfx.play("click", -4.0)
         _revive_t = REVIVE_AD_SECONDS
         _revive_running = true
-        var root := _make_overlay(22, true)
+        # همیشه ALWAYS — درخت مکث نیست و لایه WHEN_PAUSED دکمهٔ لغو را کور می‌کرد
+        var root := _make_overlay(22, false)
         var dim := ColorRect.new()
         dim.color = Color(0, 0, 0, 0.85)
         dim.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -584,7 +589,8 @@ func _show_revive_ad() -> void:
         cancel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
         cancel.pressed.connect(func():
                 _revive_running = false
-                _clear_overlay())
+                # لغو تبلیغ → برگشت به پنجرهٔ مرگ — نه صفحهٔ خالیِ گیرکرده
+                _end_panel("باغچه سقوط کرد...", UIKit.COL_RED, _over_reason, false))
         v.add_child(cancel)
         set_process(true)
 
@@ -696,6 +702,7 @@ func _show_game_over(reason: String, boss_survived := false) -> void:
                 return
         Game.state = "over"
         get_tree().paused = false
+        _over_reason = reason   # برای برگشت از «لغو» تبلیغ احیا
         Game.save_meta()   # ذخیره بهترین رکورد
         Game.clear_run_save()   # مرگ = پاک کردن سیو ران
         Music.play_music("gameover")
@@ -1032,12 +1039,10 @@ func _shots() -> void:
         for i in 6:
                 arena.spawn_enemy("worm", arena.player.global_position + Vector2(180.0 + i * 40.0, randf_range(-120, 120)))
         await get_tree().create_timer(1.0).timeout
-        # نمایش استیک‌های فعال برای اسکرین‌شات
+        # نمایش استیک فعال برای اسکرین‌شات (نسخهٔ ۳ — فقط جوی‌استیک چپ)
         if touch_controls != null and is_instance_valid(touch_controls):
                 touch_controls.knob_left = Vector2(58, -42)
                 touch_controls._left_active = true
-                touch_controls.knob_right = Vector2(-34, 58)
-                touch_controls._right_active = true
                 TouchControls.move_vec = Vector2(0.5, -0.35).normalized() * 0.6
                 await get_tree().create_timer(0.5).timeout
         await _snap(dir + "/03_game.png")

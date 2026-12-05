@@ -38,6 +38,10 @@ var _ability_ready_pinged := false
 var dash_cd := 0.0
 var dash_cd_max := 30.0
 var _dash_dir := Vector2.RIGHT   # last move direction — for standing dash
+var dash_ring: Sprite2D          # هالهٔ طلایی وقتی دَش شارژ است
+var _dash_was_ready := true
+var _trail_t := 0.0              # ردپای سرعت در دویدن
+var _prev_input := Vector2.ZERO  # برای گردوخاک ترمز
 
 # کندی (تار)
 var slow_t := 0.0
@@ -69,6 +73,15 @@ func _ready() -> void:
         shield_ring.modulate = Color(0.4, 0.8, 1.0, 0.0)
         shield_ring.z_index = -1
         add_child(shield_ring)
+
+        # هالهٔ دَش — طلایی و تپنده وقتی دَش ۳۰ ثانیه‌ای شارژ شده
+        dash_ring = Sprite2D.new()
+        dash_ring.texture = load("res://assets/images/fx_ring.png")
+        dash_ring.position = Vector2(0, -6)
+        dash_ring.scale = Vector2(0.72, 0.72)
+        dash_ring.modulate = Color(1.0, 0.84, 0.4, 0.0)
+        dash_ring.z_index = -1
+        add_child(dash_ring)
 
         sprite = Sprite2D.new()
         var cdef: Dictionary = Game.CHARS.get(Game.char_id, Game.CHARS["turnip"])
@@ -135,6 +148,13 @@ func _physics_process(delta: float) -> void:
                 velocity = velocity.move_toward(input * max_speed, ACCEL * delta)
         else:
                 velocity = velocity.move_toward(Vector2.ZERO, FRICTION * delta)
+        # گردوخاک ترمز — تغییر جهت ناگهانی در سرعت
+        if input != Vector2.ZERO and _prev_input != Vector2.ZERO \
+                        and input.dot(_prev_input) < -0.3 and velocity.length() > 180.0 \
+                        and arena != null and is_instance_valid(arena):
+                Anim.footstep_dust(arena.fx_layer, global_position + Vector2(randf_range(-10, 10), 40),
+                        Color(0.9, 0.85, 0.7, 0.75))
+        _prev_input = input
         move_and_slide()   # نقشهٔ بی‌نهایت — بدون محدوده
 
         # جهت دَش را ذخیره کن
@@ -152,9 +172,24 @@ func _physics_process(delta: float) -> void:
         else:
                 sprite.self_modulate.a = 1.0
         _update_shield_ring()
+        _update_dash_ring(delta)
         _update_ability(delta)
         _update_web_overlay()
         _animate(delta, input)
+
+# هالهٔ طلایی دَش — تپش آرام وقتی شارژ است، محو وقتی در حال شارژ
+func _update_dash_ring(delta: float) -> void:
+        if dash_ring == null:
+                return
+        var ready := dash_cd <= 0.0 and not dead and Game.state == "playing"
+        if ready and not _dash_was_ready:
+                # دَش شارژ شد — فلاش طلایی کوچک
+                FX.shockwave(arena.fx_layer if arena != null and is_instance_valid(arena) else self,
+                        global_position, 40.0, Color(1.0, 0.85, 0.4, 0.55), 0.25)
+        _dash_was_ready = ready
+        var target_a := (0.32 + 0.16 * sin(Time.get_ticks_msec() * 0.008)) if ready else 0.0
+        dash_ring.modulate.a = move_toward(dash_ring.modulate.a, target_a, delta * 2.5)
+        dash_ring.rotation += delta * 1.3
 
 # ───────── قابلیت ویژهٔ کاراکتر ─────────
 func _update_ability(delta: float) -> void:
@@ -232,6 +267,7 @@ func dash() -> bool:
                         FX.ghost(arena.fx_layer, sprite.texture,
                                 global_position + Vector2(0, -10) - dir * i * 26.0, 0.0,
                                 Vector2(BASE_SCALE, BASE_SCALE) * 0.9, Color(0.6, 0.95, 1.0, 0.5), 0.26)
+                arena.dash_punch()   # پانچ دوربین — حس شتاب
         return true
 
 # ویبرهٔ گوشی — فقط اگر در تنظیمات فعال باشد (روی دسکتاپ بی‌اثر)
@@ -290,6 +326,16 @@ func _animate(delta: float, input: Vector2) -> void:
                 if arena != null and is_instance_valid(arena):
                         Anim.footstep_dust(arena.fx_layer, global_position + Vector2(randf_range(-12, 12), 40),
                                 Color(0.8, 0.75, 0.65, 0.6))
+
+        # ردپای سرعت — در دویدن تمام‌عیار، سایهٔ محوشونده پشت شلغم می‌ماند
+        if state == Anim.S.RUN and spd_ratio > 0.8 and arena != null and is_instance_valid(arena):
+                _trail_t -= delta
+                if _trail_t <= 0.0:
+                        _trail_t = 0.13
+                        FX.ghost(arena.fx_layer, sprite.texture, global_position + Vector2(0, -10),
+                                sprite.rotation, sprite.scale, Color(1.0, 0.95, 0.7, 0.25), 0.18)
+        else:
+                _trail_t = 0.0
 
         match state:
                 Anim.S.WALK:

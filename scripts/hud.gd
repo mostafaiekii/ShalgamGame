@@ -22,6 +22,7 @@ var wave_prog: ProgressBar
 var score_text: Label
 var ability_label: Label
 var ability_bar: ProgressBar
+var _vig: TextureRect   # وینیت — با نبض قرمز در کم‌خونی
 
 func _ready() -> void:
         layer = 5
@@ -32,6 +33,7 @@ func _ready() -> void:
         vig.stretch_mode = TextureRect.STRETCH_SCALE
         vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
         add_child(vig)
+        _vig = vig
 
         var root := Control.new()
         root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -378,10 +380,22 @@ func _update_ability_ui() -> void:
                 ability_label.text = aname + " — " + Game.fa_num(int(ceil(player.ability_cd))) + " ثانیه"
                 ability_label.add_theme_color_override("font_color", Color(0.75, 0.78, 0.82))
 
-# ─────────────── به‌روزرسانی هر فریم: قابلیت ───────────────
-func _process(_delta: float) -> void:
+# ─────────────── به‌روزرسانی هر فریم: قابلیت + نبض کم‌خونی ───────────────
+func _process(delta: float) -> void:
         if Game.state == "playing":
                 _update_ability_ui()
+                _update_vignette(delta)
+
+# نبض قرمز وینیت وقتی شلغم کم‌خون است — فشار واقعیِ «دو بمان!»
+func _update_vignette(delta: float) -> void:
+        if _vig == null:
+                return
+        var mx: float = Game.stat("max_hp")
+        var low: bool = mx > 0.0 and Game.hp > 0.0 and Game.hp / mx < 0.3
+        var target := Color(1, 1, 1)
+        if low:
+                target = Color(1.0, 0.25 + 0.15 * (0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.006)), 0.3)
+        _vig.modulate = _vig.modulate.lerp(target, minf(1.0, delta * 4.0))
 
 # ─────────────── کامبو ───────────────
 func _on_combo_changed(c: int, ratio: float) -> void:

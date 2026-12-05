@@ -39,6 +39,10 @@ var _shake := 0.0
 var boss_ref: CharacterBody2D = null
 var is_boss_wave := false
 
+# دوربین زنده — لید حرکت + زوم پویا (پانچ دَش/ورود باس)
+var _cam_look := Vector2.ZERO
+var _zoom_kick := 0.0
+
 # رویدادهای میانهٔ موج
 var _event_slots: Array = []   # نسبت‌های زمانی رخداد (0..1)
 var _event_i := 0
@@ -165,10 +169,8 @@ func _spawn_boss(w: int) -> void:
         Sfx.play("siren", 0.0)
         Sfx.play("roar", -2.0)
         if camera != null:
-                # پانچ دوربین روی ورود باس
-                var tw := create_tween()
-                camera.zoom = Vector2(0.62, 0.62)
-                tw.tween_property(camera, "zoom", Vector2(0.5, 0.5), 0.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+                # پانچ دوربین روی ورود باس — زوم لحظه‌ای که نرم برمی‌گردد
+                _zoom_kick = 0.13
         FX.shockwave(fx_layer, boss_ref.global_position, 220.0, Color(1.0, 0.4, 0.25, 0.8), 0.6)
         FX.screen_flash(self, Color(0.9, 0.3, 0.2, 0.25), 0.3)
 
@@ -356,15 +358,35 @@ func shake(amount: float) -> void:
                 return
         _shake = amount
 
+# پانچ دوربین هنگام دَش — حس شتاب لحظه‌ای (زوم بیرون + لرزش کوچک)
+func dash_punch() -> void:
+        _zoom_kick = -0.07
+        shake(6.0)
+
 func _physics_process(delta: float) -> void:
         if camera == null:
                 return
         # نقشهٔ بی‌نهایت — دوربین همیشه روی شلغم، با اسموث نرم
         if player != null and is_instance_valid(player):
-                camera.global_position = player.global_position
-                # زمین تکرارشونده: quad دور بازیکن، UV چسبیده به جهان
+                # ── دوربین زنده ──
+                # لید حرکت: دوربین کمی جلوتر از شلغم می‌رود — حس سرعت و جهت
+                var pv: Vector2 = player.velocity
+                _cam_look = _cam_look.lerp(pv.limit_length(420.0) * 0.28, 1.0 - exp(-4.5 * delta))
+                # زوم پویا: در دویدن کمی عقب می‌کشد؛ پانچ دَش/باس نرم برمی‌گردد
+                _zoom_kick = move_toward(_zoom_kick, 0.0, delta * 0.22)
+                var spd_ratio := clampf(pv.length() / 330.0, 0.0, 1.0)
+                var target_zoom := 0.5 - 0.045 * spd_ratio - _zoom_kick
+                camera.zoom = camera.zoom.lerp(Vector2.ONE * maxf(0.34, target_zoom), 1.0 - exp(-5.0 * delta))
+                camera.global_position = player.global_position + _cam_look
+                # ── زمین بی‌نهایت: quad دور بازیکن، ولی UV چسبیده به جهان ──
+                # رفع باگ «شلغم راه می‌رود ولی سر جایش است»: قبلاً بافت زمین به
+                # بازیکن چسبیده بود و با او جابه‌جا می‌شد؛ حالا پنجرهٔ UV با
+                # جابه‌جایی بازیکن می‌لغزد تا زمین زیر پای شلغم واقعاً حرکت کند
                 if ground_sprite != null:
                         ground_sprite.global_position = player.global_position
+                        var half: Vector2 = Vector2(ARENA_W, ARENA_H) * (GROUND_REGION * 0.5)
+                        ground_sprite.region_rect = Rect2(player.global_position - half,
+                                Vector2(ARENA_W, ARENA_H) * GROUND_REGION)
                 if _screen_rig != null:
                         _screen_rig.global_position = camera.get_screen_center_position()
         # دشمن‌های خیلی دور را به حلقهٔ دور بازیکن برگردان (تعقیب بی‌پایان)
