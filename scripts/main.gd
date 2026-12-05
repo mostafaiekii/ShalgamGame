@@ -42,6 +42,8 @@ func _ready() -> void:
         Game.char_id = str(Game.meta.get("char_id", "turnip"))
         Game.new_run()
         _show_menu()
+        # چک اینترنت در شروع — نتیجه برای مسیر تبلیغ/سکهٔ احیا کش می‌شود
+        Net.check(func(_ok: bool) -> void: pass)
         # دکمهٔ Back اندروید — به‌جای بستن ناگهانی، مکث/خروج امن
         get_window().go_back_requested.connect(_on_go_back)
         var args := OS.get_cmdline_user_args()
@@ -133,18 +135,23 @@ func _show_menu() -> void:
         # دکمهٔ «ادامه» فقط وقتی سیو ران موجود باشد — با شمارهٔ موج ذخیره‌شده
         var run_info := Game.run_save_info()
         if not run_info.is_empty():
-                var cont_btn := UIKit.button("ادامه بازی — موج " + Game.fa_num(int(run_info.get("wave", 1))) + " (" + str(run_info.get("char_name", "")) + ")", 22, UIKit.COL_GOLD)
+                var cont_btn := UIKit.button("ادامه بازی — موج " + Game.fa_num(int(run_info.get("wave", 1))) + " (" + str(run_info.get("char_name", "")) + ")", 22, UIKit.COL_GOLD, "res://assets/images/fx_star.png")
                 cont_btn.custom_minimum_size = Vector2(300, 62)
                 cont_btn.pressed.connect(_continue_game)
                 right.add_child(cont_btn)
 
-        var start_btn := UIKit.button("شروع بازی جدید", 28, UIKit.COL_ACCENT)
+        var start_btn := UIKit.button("شروع بازی جدید", 28, UIKit.COL_ACCENT, "res://assets/images/player.png")
         start_btn.custom_minimum_size = Vector2(280, 62)
         start_btn.pressed.connect(_start_game)
         right.add_child(start_btn)
 
+        # مارکت‌پلیس — سکه/حذف تبلیغات/سلاح ویژه (درگاه مایکت/کافه‌بازار آمادهٔ اتصال)
+        var market_btn := UIKit.button("مارکت‌پلیس", 22, UIKit.COL_GOLD, "res://assets/images/pickup_material.png")
+        market_btn.custom_minimum_size = Vector2(280, 52)
+        market_btn.pressed.connect(_show_market)
+        right.add_child(market_btn)
 
-        var options_btn := UIKit.button("تنظیمات", 22, Color(0.7, 0.75, 0.85))
+        var options_btn := UIKit.button("تنظیمات", 22, Color(0.7, 0.75, 0.85), "res://assets/images/fx_ring.png")
         options_btn.custom_minimum_size = Vector2(280, 52)
         options_btn.pressed.connect(_show_options_panel)
         right.add_child(options_btn)
@@ -162,7 +169,7 @@ func _show_menu() -> void:
                 best_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
                 right.add_child(best_l)
 
-        var footer := UIKit.label("نسخهٔ ۲.۶.۱ • گودوت ۴ • صداها: Kenney & OpenGameArt (CC0)", 14, Color(0.7, 0.72, 0.78))
+        var footer := UIKit.label("نسخهٔ ۲.۷.۰ • گودوت ۴ • صداها: Kenney & OpenGameArt (CC0)", 14, Color(0.7, 0.72, 0.78))
         footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
         right.add_child(footer)
 
@@ -319,6 +326,20 @@ func _show_options_panel() -> void:
                 shake_btn.add_theme_color_override("font_color", UIKit.COL_ACCENT if Options.screen_shake else Color(0.5, 0.55, 0.65)))
         v.add_child(shake_btn)
 
+        # ردپای طلایی — آپشن ویژهٔ امتیازدهندگان (از موج ۱۰ باز می‌شود)
+        if Game.is_rated():
+                var gold_btn := UIKit.button(
+                        "ردپای طلایی: " + ("روشن" if Options.gold_trail else "خاموش"),
+                        18, UIKit.COL_GOLD if Options.gold_trail else Color(0.5, 0.55, 0.65))
+                gold_btn.custom_minimum_size = Vector2(300, 46)
+                gold_btn.pressed.connect(func():
+                        Options.gold_trail = not Options.gold_trail
+                        Options.save_options()
+                        Sfx.play("click", -4.0)
+                        gold_btn.text = "ردپای طلایی: " + ("روشن" if Options.gold_trail else "خاموش")
+                        gold_btn.add_theme_color_override("font_color", UIKit.COL_GOLD if Options.gold_trail else Color(0.5, 0.55, 0.65)))
+                v.add_child(gold_btn)
+
         # سختی
         var diff_hbox := UIKit.hbox(10)
         diff_hbox.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -360,6 +381,7 @@ func _start_game() -> void:
         _clear_gameplay()   # پاک‌سازی کامل ران قبلی — رفع انباشت آرنا/HUD/کنترل لمس در «تلاش دوباره»
         Game.clear_run_save()   # شروع تازه = پاک کردن سیو ران قبلی
         Game.new_run()
+        _rate_prompt_shown = false   # درخواست امتیاز در هر ران تازه فقط یک بار
         Options.apply_difficulty()
         _build_run_scene()
         arena.start_wave(1)
@@ -430,6 +452,10 @@ func _on_wave_started(_w: int, _d: float, _biome: int, _mod: int) -> void:
         if hud != null and is_instance_valid(hud):
                 hud._refresh_weapons()
                 hud.show_boss(false)
+        # رسیدن به موج ۱۰ → درخواست امتیاز (تا کاربر امتیاز بدهد، هر بار که به موج ۱۰ برسد تکرار می‌شود)
+        if _w == 10 and not Game.is_rated() and not _rate_prompt_shown:
+                _rate_prompt_shown = true
+                get_tree().create_timer(1.5).timeout.connect(_show_rate_prompt)
 
 func _on_next_wave() -> void:
         if arena != null and is_instance_valid(arena):
@@ -451,6 +477,7 @@ func _on_wave_finished() -> void:
                 return
         # ذخیرهٔ خودکار پس از هر موج — ادامه از همین‌جا ممکن است
         Game.save_run()
+        Game.add_coins(5)   # پاداش پایان موج — سکهٔ مارکت‌پلیس
         if Game.wave >= Game.MAX_WAVE and not Game.endless:
                 # فقط اگر باس زنده مانده باشد — ولی موج‌های باس تا مرگ باس ادامه دارند
                 _show_game_over("موج آخر تمام شد اما کدو زنده ماند...", true)
@@ -459,6 +486,7 @@ func _on_wave_finished() -> void:
                 shop_panel.open()
 
 func _on_boss_died() -> void:
+        Game.add_coins(50)   # پاداش کشتن باس — سکهٔ مارکت‌پلیس
         var is_final := Game.wave >= Game.MAX_WAVE and not Game.endless
         if is_final:
                 Game.state = "win"
@@ -533,18 +561,16 @@ func _end_panel(title: String, title_color: Color, sub: String, win: bool) -> vo
                 var endless_btn := UIKit.button("ادامهٔ بی‌پایان ←", 22, UIKit.COL_GOLD)
                 endless_btn.pressed.connect(_continue_endless)
                 btns.add_child(endless_btn)
-        # احیا با تماشای تبلیغ — فقط در مرگ و فقط یک بار در هر ران
+        # گزینه‌های احیا — فقط در مرگ و فقط یک بار در هر ران
         if not win and not Game.revive_used:
-                var revive_btn := UIKit.button("ادامه با تماشای تبلیغ (۱۰ ثانیه)", 20, Color(0.5, 0.95, 0.6))
-                revive_btn.custom_minimum_size = Vector2(340, 54)
-                revive_btn.pressed.connect(_show_revive_ad)
-                v.add_child(revive_btn)
+                _add_revive_options(v)
         var to_menu := UIKit.button("منوی اصلی", 22, UIKit.COL_GOLD if not win else UIKit.COL_ACCENT)
         to_menu.pressed.connect(func(): _clear_overlay(); _show_menu())
         btns.add_child(to_menu)
 
-# ─────────────── احیا با تماشای تبلیغ (۱۰ ثانیه) ───────────────
-# اسکلت آماده برای اتصال AdMob بعداً — الان تبلیغ آزمایشی است
+# ─────────────── احیا با تماشای پیام حمایتی (۱۰ ثانیه) ───────────────
+# این جایگاه، تبلیغ خودِ بازی است؛ در نسخهٔ اتصال درگاه، SDK مایکت/کافه‌بازار
+# همین‌جا وارد می‌شود — ساختار UI و جریان پاداش بدون تغییر می‌ماند.
 const REVIVE_AD_SECONDS := 10.0
 
 var _revive_countdown: Label = null
@@ -571,9 +597,16 @@ func _show_revive_ad() -> void:
         var v := UIKit.vbox(14)
         panel.add_child(v)
         v.custom_minimum_size = Vector2(520, 0)
-        var t := UIKit.title_label("تبلیغ آزمایشی", 40)
+        var t := UIKit.title_label("پیام حمایتی", 40)
         v.add_child(t)
-        var s := UIKit.label("برای ادامهٔ بازی، این تبلیغ ۱۰ ثانیه‌ای را ببین.\n(جایگاه AdMob — در نسخهٔ نهایی تبلیغ واقعی پخش می‌شود)", 17, UIKit.COL_TEXT)
+        # محتوای پیام حمایتی — خودِ بازی
+        var ad_img := TextureRect.new()
+        ad_img.texture = load("res://assets/images/player.png")
+        ad_img.custom_minimum_size = Vector2(0, 120)
+        ad_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+        ad_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        v.add_child(ad_img)
+        var s := UIKit.label("شلغم برای برگشتن به میدان کمی تشویق می‌خواهد!\nاین پیام حمایتی ۱۰ ثانیه‌ای را ببین تا شلغم برگردد.", 17, UIKit.COL_TEXT)
         s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
         s.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
         s.custom_minimum_size = Vector2(480, 0)
@@ -594,7 +627,253 @@ func _show_revive_ad() -> void:
         v.add_child(cancel)
         set_process(true)
 
+# ─────────────── گزینه‌های احیا + مارکت‌پلیس + درخواست امتیاز ───────────────
+var _rate_prompt_shown := false
+var _market_offer_label: Label = null
+var _market_shine: ColorRect = null
+var _market_t := 0.0
+var _market_offer_idx := 0
+var _market_return := ""
+const MARKET_OFFER_PERIOD := 20.0
+const MARKET_OFFERS := [
+        "صندوق سکه — بهترین ارزش برای فروشگاه و احیا",
+        "سلاح ویژه: توپ هندوانه — شروع قدرتمند هر ران",
+        "حذف تبلیغات — احیای رایگان و بی‌درنگ برای همیشه",
+        "کیسهٔ سکه — شروع عالی، سبک و سریع",
+]
+
+# مسیر احیا بر اساس وضعیت اینترنت و خریدها:
+#  خریدار «حذف تبلیغات» → احیای رایگان | آنلاین → پیام حمایتی | آفلاین → احیا با سکه
+func _revive_kind() -> String:
+        if Game.ads_removed():
+                return "free"
+        if Net.force_online:
+                return "ad"
+        if Net.force_offline:
+                return "coins"
+        if Net.checked:
+                return "ad" if Net.cached_online else "coins"
+        return "coins"   # پیش‌فرض امن وقتی هنوز چک نشده
+
+func _add_revive_options(v: VBoxContainer) -> void:
+        var kind := _revive_kind()
+        match kind:
+                "free":
+                        var free_btn := UIKit.button("احیای ویژهٔ خریدار — رایگان و بی‌درنگ", 20, Color(1.0, 0.84, 0.4))
+                        free_btn.custom_minimum_size = Vector2(400, 54)
+                        free_btn.pressed.connect(func():
+                                Sfx.play("evolve", -4.0)
+                                _do_revive())
+                        v.add_child(free_btn)
+                "ad":
+                        var revive_btn := UIKit.button("ادامه با تماشای تبلیغ (۱۰ ثانیه)", 20, Color(0.5, 0.95, 0.6))
+                        revive_btn.custom_minimum_size = Vector2(360, 54)
+                        revive_btn.pressed.connect(_show_revive_ad)
+                        v.add_child(revive_btn)
+                "coins":
+                        var can_pay: bool = Game.coins() >= Market.REVIVE_COIN_COST
+                        var coin_btn := UIKit.button("ادامه با %s سکه (موجودی: %s)" % [
+                                Game.fa_num(Market.REVIVE_COIN_COST), Game.fa_num(Game.coins())], 20,
+                                Color(0.5, 0.95, 0.6) if can_pay else Color(0.7, 0.75, 0.85))
+                        coin_btn.custom_minimum_size = Vector2(420, 54)
+                        coin_btn.disabled = not can_pay
+                        coin_btn.pressed.connect(_revive_with_coins)
+                        v.add_child(coin_btn)
+                        var market_btn := UIKit.button("خرید سکه از مارکت‌پلیس", 18, UIKit.COL_GOLD, "res://assets/images/pickup_material.png")
+                        market_btn.custom_minimum_size = Vector2(420, 48)
+                        market_btn.pressed.connect(func(): _show_market("death"))
+                        v.add_child(market_btn)
+        # سیو ران موجود است → ادامه از سیو؛ وگرنه فقط «دوباره تلاش کن» (از اول)
+        if Game.has_run_save():
+                var info := Game.run_save_info()
+                var save_btn := UIKit.button("ادامه از سیو — موج " + Game.fa_num(int(info.get("wave", 1))), 20, UIKit.COL_GOLD)
+                save_btn.custom_minimum_size = Vector2(420, 52)
+                save_btn.pressed.connect(_continue_game)
+                v.add_child(save_btn)
+
+func _revive_with_coins() -> void:
+        if Game.spend_coins(Market.REVIVE_COIN_COST):
+                Game.save_meta(false)
+                Sfx.play("buy", -2.0)
+                _do_revive()
+
+# ─────────────── مارکت‌پلیس — تم شیشه‌ای + پیشنهاد ویژهٔ ۲۰ ثانیه‌ای ───────────────
+func _show_market(return_to := "") -> void:
+        Sfx.play("click", -4.0)
+        _market_return = return_to
+        _market_t = 0.0
+        var root := _make_overlay(21, false)
+        var dim := ColorRect.new()
+        dim.color = Color(0.02, 0.05, 0.09, 0.86)
+        dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+        root.add_child(dim)
+        var center := CenterContainer.new()
+        center.set_anchors_preset(Control.PRESET_FULL_RECT)
+        root.add_child(center)
+        var panel := UIKit.glass_panel(Color(0.10, 0.14, 0.21, 0.93), UIKit.COL_GOLD, 22, 3)
+        center.add_child(panel)
+        var v := UIKit.vbox(12)
+        panel.add_child(v)
+        v.custom_minimum_size = Vector2(620, 0)
+
+        var t := UIKit.title_label("مارکت‌پلیس شلغم", 44)
+        t.add_theme_color_override("font_color", UIKit.COL_GOLD)
+        t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        v.add_child(t)
+
+        var bal := UIKit.label("موجودی سکه: %s" % Game.fa_num(Game.coins()), 20, Color(1.0, 0.9, 0.55), true)
+        bal.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        v.add_child(bal)
+
+        _market_offer_label = UIKit.label("پیشنهاد ویژهٔ ۲۰ ثانیه‌ای: " + MARKET_OFFERS[_market_offer_idx], 16, Color(0.55, 0.9, 1.0), true)
+        _market_offer_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        v.add_child(_market_offer_label)
+
+        # ردیف محصولات — کارت شیشه‌ای با آیکون، توضیح و دکمهٔ دریافت
+        for pid in Market.PRODUCTS:
+                var pdef: Dictionary = Market.PRODUCTS[pid]
+                var row := UIKit.panel_box(Color(0.14, 0.18, 0.26, 0.85), pdef["accent"], 14, 2)
+                var rh := HBoxContainer.new()
+                rh.add_theme_constant_override("separation", 14)
+                row.add_child(rh)
+                var ic := TextureRect.new()
+                ic.texture = load(pdef["icon"])
+                ic.custom_minimum_size = Vector2(56, 56)
+                ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+                ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+                rh.add_child(ic)
+                var info := VBoxContainer.new()
+                info.add_theme_constant_override("separation", 2)
+                info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+                rh.add_child(info)
+                var nm := UIKit.label(str(pdef["name"]), 19, pdef["accent"], true)
+                info.add_child(nm)
+                var ds := UIKit.label(str(pdef["desc"]), 14, Color(0.8, 0.83, 0.88))
+                info.add_child(ds)
+                if Market.owned(pid):
+                        var ok := UIKit.label("دارد — فعال", 16, Color(0.5, 0.95, 0.6), true)
+                        ok.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+                        rh.add_child(ok)
+                else:
+                        var buy := UIKit.button("دریافت", 17, pdef["accent"])
+                        buy.custom_minimum_size = Vector2(110, 46)
+                        buy.pressed.connect(func():
+                                if Market.request_purchase(pid):
+                                        Sfx.play("buy", -2.0)
+                                        _show_market(_market_return)   # بازسازی پنل برای به‌روزرسانی موجودی/وضعیت
+                                else:
+                                        Sfx.play("hurt", -6.0))
+                        rh.add_child(buy)
+                v.add_child(row)
+
+        var note := UIKit.label("دریافت فوری در این نسخه فعال است؛ پرداخت امن مایکت/کافه‌بازار در به‌روزرسانی بعدی متصل می‌شود.", 13, Color(0.65, 0.68, 0.75))
+        note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        note.custom_minimum_size = Vector2(560, 0)
+        v.add_child(note)
+
+        var close_btn := UIKit.button("بازگشت", 19, UIKit.COL_ACCENT)
+        close_btn.custom_minimum_size = Vector2(220, 48)
+        close_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+        close_btn.pressed.connect(_close_market)
+        v.add_child(close_btn)
+
+        # درخشش شیشه‌ای — نوار نور که روی مارکت می‌گذرد (با هر پیشنهاد ویژه)
+        var shine := ColorRect.new()
+        shine.color = Color(1, 1, 1, 0.06)
+        shine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        shine.size = Vector2(200, 1500)
+        shine.rotation_degrees = 18.0
+        shine.position = Vector2(-320, -120)
+        root.add_child(shine)
+        _market_shine = shine
+        _sweep_market_shine()
+
+func _sweep_market_shine() -> void:
+        if _market_shine == null or not is_instance_valid(_market_shine):
+                return
+        _market_shine.position.x = -320.0
+        var tw := _market_shine.create_tween()
+        tw.tween_property(_market_shine, "position:x", 1600.0, 1.5) \
+                .set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+func _close_market() -> void:
+        _clear_overlay()
+        _market_offer_label = null
+        _market_shine = null
+        if _market_return == "death":
+                _end_panel("باغچه سقوط کرد...", UIKit.COL_RED, _over_reason, false)
+        _market_return = ""
+
+# ─────────────── درخواست امتیاز — از موج ۱۰ (غیرمزاحم برای مبارزه) ───────────────
+func _show_rate_prompt() -> void:
+        if Game.is_rated():
+                return
+        Sfx.play("ready", -4.0)
+        var root := _make_overlay(24, false)
+        root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        var top := VBoxContainer.new()
+        top.set_anchors_preset(Control.PRESET_CENTER_TOP)
+        top.anchor_left = 0.5
+        top.anchor_right = 0.5
+        top.offset_left = -320
+        top.offset_right = 320
+        top.offset_top = 54
+        root.add_child(top)
+        var panel := UIKit.glass_panel(Color(0.12, 0.15, 0.22, 0.95), UIKit.COL_GOLD, 20, 3)
+        top.add_child(panel)
+        var v := UIKit.vbox(10)
+        v.alignment = BoxContainer.ALIGNMENT_CENTER
+        panel.add_child(v)
+        var t := UIKit.title_label("شلغم دوست دارد بداند!", 30)
+        t.add_theme_color_override("font_color", UIKit.COL_GOLD)
+        t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        v.add_child(t)
+        var stars := HBoxContainer.new()
+        stars.alignment = BoxContainer.ALIGNMENT_CENTER
+        stars.add_theme_constant_override("separation", 6)
+        for i in 5:
+                var st := TextureRect.new()
+                st.texture = load("res://assets/images/fx_star.png")
+                st.custom_minimum_size = Vector2(34, 34)
+                st.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+                st.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+                st.modulate = Color(1.0, 0.85, 0.35)
+                stars.add_child(st)
+        v.add_child(stars)
+        var s := UIKit.label("تا موج ۱۰ آمدی — اگر از بازی لذت می‌بری، به ما امتیاز بده!\nدر ازای امتیاز، آپشن ویژهٔ «ردپای طلایی» در تنظیمات باز می‌شود.", 16, UIKit.COL_TEXT)
+        s.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        s.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        v.add_child(s)
+        var hb := HBoxContainer.new()
+        hb.alignment = BoxContainer.ALIGNMENT_CENTER
+        hb.add_theme_constant_override("separation", 12)
+        v.add_child(hb)
+        var rate_btn := UIKit.button("امتیاز می‌دهم!", 19, UIKit.COL_GOLD, "res://assets/images/fx_star.png")
+        rate_btn.custom_minimum_size = Vector2(200, 48)
+        rate_btn.pressed.connect(func():
+                Game.meta["rated"] = true
+                Game.save_meta(false)
+                Sfx.play("evolve", -2.0)
+                _clear_overlay()
+                Market.open_store_listing()
+                _show_text_panel("ممنون از شما!", "آپشن ویژهٔ «ردپای طلایی» باز شد!\nاز منوی تنظیمات فعالش کن — ردپای دَش و دویدن طلایی می‌شود."))
+        hb.add_child(rate_btn)
+        var later := UIKit.button("بعداً", 19, Color(0.7, 0.75, 0.85))
+        later.custom_minimum_size = Vector2(120, 48)
+        later.pressed.connect(func(): _clear_overlay())
+        hb.add_child(later)
+
 func _process(delta: float) -> void:
+        # پیشنهاد ویژهٔ ۲۰ ثانیه‌ای مارکت + درخشش شیشه‌ای روی پنل
+        if _market_offer_label != null and is_instance_valid(_market_offer_label):
+                _market_t += delta
+                if _market_t >= MARKET_OFFER_PERIOD:
+                        _market_t = 0.0
+                        _market_offer_idx = (_market_offer_idx + 1) % MARKET_OFFERS.size()
+                        _market_offer_label.text = "پیشنهاد ویژهٔ ۲۰ ثانیه‌ای: " + MARKET_OFFERS[_market_offer_idx]
+                        Sfx.play("ready", -9.0)
+                        _sweep_market_shine()
         # شمارش معکوس تبلیغ احیا
         if _revive_running:
                 _revive_t -= delta
@@ -704,7 +983,8 @@ func _show_game_over(reason: String, boss_survived := false) -> void:
         get_tree().paused = false
         _over_reason = reason   # برای برگشت از «لغو» تبلیغ احیا
         Game.save_meta()   # ذخیره بهترین رکورد
-        Game.clear_run_save()   # مرگ = پاک کردن سیو ران
+        # سیو ران پاک نمی‌شود — اگر بازیکن احیا نخرد، «ادامه از سیو» ممکن است
+        # (اگر سیو نداشته باشد، پنل فقط «از اول» می‌دهد — درخواست کاربر)
         Music.play_music("gameover")
         Sfx.play("dirge", -2.0)
         _end_panel("باغچه سقوط کرد...", UIKit.COL_RED, reason, false)

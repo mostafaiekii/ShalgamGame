@@ -81,7 +81,7 @@ func _ready() -> void:
         root.add_child(mats_box)
         var gem := TextureRect.new()
         gem.texture = load("res://assets/images/pickup_material.png")
-        gem.custom_minimum_size = Vector2(30, 30)
+        gem.custom_minimum_size = Vector2(38, 38)
         gem.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
         gem.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
         mats_box.add_child(gem)
@@ -327,7 +327,7 @@ func _refresh_weapons() -> void:
                 slot_v.add_theme_constant_override("separation", 3)
                 var icon := TextureRect.new()
                 icon.texture = load(Game.WEAPONS[w["id"]]["sprite"])
-                icon.custom_minimum_size = Vector2(44, 30)
+                icon.custom_minimum_size = Vector2(58, 42)
                 icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
                 icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
                 icon.tooltip_text = Game.WEAPONS[w["id"]]["name"] + " — سطح " + Game.fa_num(w["level"])

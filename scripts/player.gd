@@ -55,6 +55,10 @@ var _web_overlay: Sprite2D = null
 
 var _impulse := Vector2.ZERO
 
+var leg_l: Sprite2D = null   # پای چپ — هنگام دویدن تناوبی
+var leg_r: Sprite2D = null   # پای راست
+const LEG_REST_Y := 38.0
+
 func _ready() -> void:
         collision_layer = 1
         collision_mask = 8
@@ -70,6 +74,19 @@ func _ready() -> void:
         shadow.position = Vector2(0, 46)
         shadow.scale = Vector2(1.0, 0.7)
         add_child(shadow)
+
+        # پاها — زیر تن، موقع حرکت مثل دویدن تناوب می‌زنند
+        for side in [-1.0, 1.0]:
+                var leg := Sprite2D.new()
+                leg.texture = load("res://assets/images/fx_dot.png")
+                leg.modulate = Color(0.42, 0.28, 0.16)
+                leg.scale = Vector2(1.3, 1.0)
+                leg.position = Vector2(8.0 * side, LEG_REST_Y)
+                add_child(leg)
+                if side < 0:
+                        leg_l = leg
+                else:
+                        leg_r = leg
 
         shield_ring = Sprite2D.new()
         shield_ring.texture = load("res://assets/images/fx_ring.png")
@@ -160,7 +177,7 @@ func _physics_process(delta: float) -> void:
                         _dash_ghost_t = 0.07
                         FX.ghost(arena.fx_layer, sprite.texture,
                                 global_position + Vector2(0, -10), 0.0,
-                                Vector2(BASE_SCALE, BASE_SCALE) * 0.9, Color(0.6, 0.95, 1.0, 0.5), 0.24)
+                                Vector2(BASE_SCALE, BASE_SCALE) * 0.9, trail_color(), 0.24)
         elif input != Vector2.ZERO:
                 velocity = velocity.move_toward(input * max_speed, ACCEL * delta)
         else:
@@ -286,7 +303,7 @@ func dash() -> bool:
                 for i in 6:
                         FX.ghost(arena.fx_layer, sprite.texture,
                                 global_position + Vector2(0, -10) - dir * i * 26.0, 0.0,
-                                Vector2(BASE_SCALE, BASE_SCALE) * 0.9, Color(0.6, 0.95, 1.0, 0.5), 0.26)
+                                Vector2(BASE_SCALE, BASE_SCALE) * 0.9, trail_color(), 0.26)
                 arena.dash_punch()   # پانچ دوربین — حس شتاب
         return true
 
@@ -353,7 +370,8 @@ func _animate(delta: float, input: Vector2) -> void:
                 if _trail_t <= 0.0:
                         _trail_t = 0.13
                         FX.ghost(arena.fx_layer, sprite.texture, global_position + Vector2(0, -10),
-                                sprite.rotation, sprite.scale, Color(1.0, 0.95, 0.7, 0.25), 0.18)
+                                sprite.rotation, sprite.scale,
+                                Color(trail_color().r, trail_color().g, trail_color().b, 0.25), 0.18)
         else:
                 _trail_t = 0.0
 
@@ -377,6 +395,38 @@ func _animate(delta: float, input: Vector2) -> void:
         _impulse = _impulse.move_toward(Vector2.ZERO, 60.0 * delta)
         sprite.position.x = _impulse.x
         sprite.position.y += _impulse.y
+
+        # انیمیشن پاها — در دویدن تناوب متناوب، در سکون زیر تن آرام می‌گیرند
+        if leg_l != null and is_instance_valid(leg_l) and leg_r != null and is_instance_valid(leg_r):
+                var facing := 1.0
+                if absf(velocity.x) > 10.0:
+                        facing = signf(velocity.x)
+                if dead:
+                        leg_l.modulate.a = 0.0
+                        leg_r.modulate.a = 0.0
+                elif state == Anim.S.WALK or state == Anim.S.RUN:
+                        leg_l.modulate.a = 1.0
+                        leg_r.modulate.a = 1.0
+                        var ph := walk_t * (1.0 if state == Anim.S.WALK else 1.35)
+                        var swing := sin(ph)
+                        var intens := clampf(spd_ratio + 0.25, 0.0, 1.0)
+                        leg_l.position.x = -8.0 + swing * 7.0 * intens * facing
+                        leg_r.position.x = 8.0 - swing * 7.0 * intens * facing
+                        leg_l.position.y = LEG_REST_Y - maxf(0.0, swing) * 5.0 * intens
+                        leg_r.position.y = LEG_REST_Y - maxf(0.0, -swing) * 5.0 * intens
+                else:
+                        leg_l.modulate.a = 1.0
+                        leg_r.modulate.a = 1.0
+                        leg_l.position.x = move_toward(leg_l.position.x, -8.0, 30.0 * delta)
+                        leg_r.position.x = move_toward(leg_r.position.x, 8.0, 30.0 * delta)
+                        leg_l.position.y = move_toward(leg_l.position.y, LEG_REST_Y, 30.0 * delta)
+                        leg_r.position.y = move_toward(leg_r.position.y, LEG_REST_Y, 30.0 * delta)
+
+# رنگ ردپا — آبی پیش‌فرض؛ طلایی برای امتیازدهندگان (آپشن باز‌شده از موج ۱۰)
+func trail_color() -> Color:
+        if Options.gold_trail and Game.is_rated():
+                return Color(1.0, 0.85, 0.35, 0.5)
+        return Color(0.6, 0.95, 1.0, 0.5)
 
 func add_attack_impulse(dir: Vector2, strength: float) -> void:
         _impulse = -dir * strength * 0.35

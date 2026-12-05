@@ -529,6 +529,16 @@ func new_run(new_char := "") -> void:
         weapons = []
         for wid in cdef["start"]:
                 weapons.append({"id": wid, "level": 1})
+        # سلاح ویژهٔ مارکت‌پلیس — شروع ران با سلاح خریداری‌شده
+        var pw := str(meta.get("premium_weapon", ""))
+        if pw != "" and WEAPONS.has(pw):
+                var has_pw := false
+                for w in weapons:
+                        if str(w["id"]) == pw:
+                                has_pw = true
+                                break
+                if not has_pw:
+                        weapons.append({"id": pw, "level": 1})
         items = []
         companions = []
         endless = false
@@ -874,24 +884,44 @@ func load_meta() -> void:
                 for k in parsed:
                         meta[k] = parsed[k]
 
-func save_meta() -> void:
+func save_meta(bump := true) -> void:
         var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
         if f == null:
                 return
-        # به‌روزرسانی بهترین‌ها قبل از ذخیره
-        if wave > int(meta.get("best_wave", 0)):
-                meta["best_wave"] = wave
-        if kills > int(meta.get("best_kills", 0)):
-                meta["best_kills"] = kills
-        if combo_best > int(meta.get("best_combo", 0)):
-                meta["best_combo"] = combo_best
-        if score > int(meta.get("best_score", 0)):
-                meta["best_score"] = score
-        meta["total_kills"] = int(meta.get("total_kills", 0)) + kills
-        meta["total_runs"] = int(meta.get("total_runs", 0)) + 1
-        meta["char_id"] = char_id
+        # به‌روزرسانی بهترین‌ها قبل از ذخیره (فقط در پایان ران — bump=false برای خرید مارکت)
+        if bump:
+                if wave > int(meta.get("best_wave", 0)):
+                        meta["best_wave"] = wave
+                if kills > int(meta.get("best_kills", 0)):
+                        meta["best_kills"] = kills
+                if combo_best > int(meta.get("best_combo", 0)):
+                        meta["best_combo"] = combo_best
+                if score > int(meta.get("best_score", 0)):
+                        meta["best_score"] = score
+                meta["total_kills"] = int(meta.get("total_kills", 0)) + kills
+                meta["total_runs"] = int(meta.get("total_runs", 0)) + 1
+                meta["char_id"] = char_id
         f.store_string(JSON.stringify(meta, "  "))
         f.close()
+
+# ---------------- سکه و خریدهای مارکت‌پلیس ----------------
+func coins() -> int:
+        return int(meta.get("coins", 0))
+
+func add_coins(n: int) -> void:
+        meta["coins"] = maxi(0, coins() + n)
+
+func spend_coins(n: int) -> bool:
+        if coins() < n:
+                return false
+        meta["coins"] = coins() - n
+        return true
+
+func ads_removed() -> bool:
+        return bool(meta.get("ads_removed", false))
+
+func is_rated() -> bool:
+        return bool(meta.get("rated", false))
 
 # سیو وسط ران (برای ادامه بعداً) — قابل فراخوانی از هر حالتی به‌جز پایان بازی
 func run_saveable() -> bool:

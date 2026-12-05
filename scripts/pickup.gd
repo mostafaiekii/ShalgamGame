@@ -22,17 +22,17 @@ func _ready() -> void:
         var sprite := Sprite2D.new()
         if kind == "material":
                 sprite.texture = load("res://assets/images/pickup_material.png")
-                sprite.scale = Vector2(0.9, 0.9)
+                sprite.scale = Vector2(1.15, 1.15)   # آیکون‌های دریافتی کمی بزرگ‌تر (درخواست کاربر)
         elif kind == "chest":
                 sprite.texture = load("res://assets/images/pickup_chest.png")
-                sprite.scale = Vector2(1.15, 1.15)
+                sprite.scale = Vector2(1.4, 1.4)
                 # درخشش صندوقچه
                 var tw := sprite.create_tween().set_loops(0)
                 tw.tween_property(sprite, "modulate", Color(1.25, 1.15, 0.8, 1.0), 0.5)
                 tw.tween_property(sprite, "modulate", Color.WHITE, 0.5)
         else:
                 sprite.texture = load("res://assets/images/pickup_heart.png")
-                sprite.scale = Vector2(1.0, 1.0)
+                sprite.scale = Vector2(1.25, 1.25)
         add_child(sprite)
 
 func _physics_process(delta: float) -> void:

@@ -81,9 +81,14 @@ static func section_header(text: String, color := COL_ACCENT, size := 22) -> Con
         return h
 
 # ─────────────── دکمهٔ برجستهٔ حرفه‌ای ───────────────
-static func button(text: String, size := 22, accent := COL_ACCENT) -> Button:
+static func button(text: String, size := 22, accent := COL_ACCENT, icon_path := "") -> Button:
         var b := Button.new()
         b.text = text
+        if icon_path != "" and ResourceLoader.exists(icon_path):
+                b.icon = load(icon_path)
+                b.add_theme_constant_override("icon_max_width", maxi(30, size + 10))
+                b.add_theme_constant_override("h_separation", 10)
+                b.expand_icon = false
         b.add_theme_font_override("font", font_bold())
         b.add_theme_font_size_override("font_size", size)
         b.add_theme_color_override("font_color", COL_TEXT)

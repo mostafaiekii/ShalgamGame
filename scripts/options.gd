@@ -13,6 +13,7 @@ var screen_shake := true
 var vibration := true   # ویبرهٔ واقعی گوشی موقع دمیج خوردن
 var show_damage_numbers := true
 var particles_quality := 1.0   # 0.5=پایین، 1.0=عادی، 1.5=بالا
+var gold_trail := false        # ردپای طلایی — فقط بعد از امتیاز دادن به بازی باز می‌شود
 
 const DIFFICULTY_LABELS := {
         0.7: "آسان", 1.0: "عادی", 1.3: "سخت",
@@ -46,6 +47,7 @@ func load_options() -> void:
                 vibration = bool(parsed.get("vibration", true))
                 show_damage_numbers = bool(parsed.get("show_damage_numbers", true))
                 particles_quality = float(parsed.get("particles_quality", 1.0))
+                gold_trail = bool(parsed.get("gold_trail", false))
         apply_to_audio()
         Music.set_volume(music_volume)
 
@@ -61,6 +63,7 @@ func save_options() -> void:
                 "vibration": vibration,
                 "show_damage_numbers": show_damage_numbers,
                 "particles_quality": particles_quality,
+                "gold_trail": gold_trail,
         }
         f.store_string(JSON.stringify(data, "  "))
         f.close()

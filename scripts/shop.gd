@@ -158,7 +158,7 @@ func _make_card(offer: Dictionary, idx: int) -> PanelContainer:
         if icon_path != "":
                 var icon := TextureRect.new()
                 icon.texture = load(icon_path)
-                icon.custom_minimum_size = Vector2(0, 54)
+                icon.custom_minimum_size = Vector2(0, 72)
                 icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
                 icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
                 v.add_child(icon)

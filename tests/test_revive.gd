@@ -20,6 +20,8 @@ var results: Array[String] = []
 var fails := 0
 
 func _initialize() -> void:
+	# این تست جریان «احیا با تبلیغ» را می‌سنجد — مسیر آنلاین را قطعی کن
+	Net.force_online = true
 	var ms: PackedScene = load("res://scenes/main.tscn")
 	main = ms.instantiate()
 	root.add_child(main)

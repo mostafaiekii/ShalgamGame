@@ -84,6 +84,25 @@ jobs:
         shell: bash
         run: set -o pipefail; /home/runner/godot/godot --headless --import 2>&1 | tail -2
 
+      - name: Run headless test suites
+        shell: bash
+        run: |
+          set -e
+          G=/home/runner/godot/godot
+          $G --headless -s tests/test_bugs.gd   2>&1 | tee /tmp/t_bugs.log   | tail -1
+          $G --headless -s tests/test_market.gd 2>&1 | tee /tmp/t_market.log | tail -1
+          $G --headless -s tests/test_revive.gd 2>&1 | tee /tmp/t_revive.log | tail -1
+          $G --headless -- --smoketest   2>&1 | tee /tmp/t_smoke.log   | tail -1
+          $G --headless -- --testsave    2>&1 | tee /tmp/t_save.log    | tail -1
+          $G --headless -- --testchars   2>&1 | tee /tmp/t_chars.log   | tail -1
+          grep -q "ALL_OK"        /tmp/t_bugs.log
+          grep -q "ALL_OK"        /tmp/t_market.log
+          grep -q "ALL_OK"        /tmp/t_revive.log
+          grep -q "SMOKE_TEST_OK" /tmp/t_smoke.log
+          grep -q "TESTSAVE_OK"   /tmp/t_save.log
+          grep -q "TESTCHARS_OK"  /tmp/t_chars.log
+          echo "HEADLESS TESTS GREEN"
+
       - name: Set up JDK 17 (gradle 8.2 compatibility)
         uses: actions/setup-java@v4
         with:
@@ -123,8 +142,8 @@ jobs:
           echo "--- badging ---"
           BADGE=$($BT/aapt dump badging $APK)
           echo "$BADGE" | grep -E "^package|sdkVersion|targetSdkVersion|native-code"
-          echo "$BADGE" | grep -q "versionCode='9'"      || { echo "FATAL: versionCode != 9";    exit 1; }
-          echo "$BADGE" | grep -q "versionName='2.6.1'"  || { echo "FATAL: versionName != 2.6.1"; exit 1; }
+          echo "$BADGE" | grep -q "versionCode='10'"     || { echo "FATAL: versionCode != 10";   exit 1; }
+          echo "$BADGE" | grep -q "versionName='2.7.0'"  || { echo "FATAL: versionName != 2.7.0"; exit 1; }
           echo "$BADGE" | grep -q "sdkVersion:'21'"      || { echo "FATAL: minSdk != 21 (Android 5+ support lost)"; exit 1; }
           echo "$BADGE" | grep -q "targetSdkVersion:'34'" || { echo "FATAL: targetSdk != 34"; exit 1; }
           echo "$BADGE" | grep -q "native-code:.*arm64-v8a"   || { echo "FATAL: arm64-v8a missing";   exit 1; }
@@ -208,10 +227,20 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'latest' }}
-          name: "شلغم جنگجو — نسخهٔ ۲.۶.۱ (باس همیشه در دید + دَش ۵ برابری)"
+          name: "شلغم جنگجو — نسخهٔ ۲.۷.۰ (مارکت‌پلیس شیشه‌ای + پاهای دونده + احیای هوشمند)"
           body: |
             ## دانلود نسخهٔ اندروید
             - **ShalgamGame-android.apk** — نصب مستقیم (ARMv7 + ARM64 — از منابع ناشناس اجازهٔ نصب بدهید)
+
+            ## نسخهٔ ۲.۷.۰ — به‌روزرسانی بزرگ
+            - **مارکت‌پلیس با تم شیشه‌ای اختصاصی:** فروشگاه سکه، «حذف تبلیغات برای همیشه» و سلاح ویژهٔ «توپ هندوانه» (شروع هر ران با آن)؛ **پیشنهاد ویژه که هر ۲۰ ثانیه عوض می‌شود + موج درخشش شیشه‌ای روی پنل**؛ معماری پرداخت کاملاً آمادهٔ اتصال درگاه **مایکت/کافه‌بازار** در به‌روزرسانی بعدی. سکه با کشتن باس (+۵۰) و پایان هر موج (+۵) هم به‌دست می‌آید.
+            - **احیای هوشمند:** اگر اینترنت وصل باشد → ادامه با تماشای پیام حمایتی ۱۰ ثانیه‌ای؛ اگر وصل نباشد → **احیا با ۸۰ سکه یا خرید سکه از مارکت‌پلیس**؛ اگر هیچ‌کدام را نخواهید: **اگر سیو داشته باشید از موج سیوشده ادامه می‌دهید وگرنه از اول**. خریداران «حذف تبلیغات»: احیای رایگان و بی‌درنگ.
+            - **حذف کامل رد دمو/ساختگی:** صفحهٔ «تبلیغ آزمایشی» و متن جایگاه AdMob حذف شد و به پیام حمایتی واقعیِ خودِ بازی تبدیل شد.
+            - **پاهای شلغم موقع حرکت می‌دوند** — تناوب متناوب پاها در راه‌رفتن و دویدن، در سکون آرام می‌گیرند.
+            - **درخواست امتیاز از موج ۱۰:** پنل غیرمزاحم ۵ ستارهٔ طلایی؛ با امتیاز دادن، **آپشن ویژهٔ «ردپای طلایی»** در تنظیمات باز می‌شود (ذخیرهٔ دائمی) — ردپای دَش و دویدن طلایی می‌شود.
+            - **آیکون‌ها و منوها جذاب‌تر شد:** دکمه‌های منو آیکون‌دار (مثل منوی سایت)، آیکون فیروزه/قلب/صندوقچه و آیکون سلاح‌ها در HUD و فروشگاه بزرگ‌تر.
+            - همهٔ فیکس‌های ۲.۵.۰ / ۲.۶.۰ / ۲.۶.۱ داخل همین نسخه هم هست.
+            - **تست‌ها:** سوئیت جدید ۲۸-چکی مارکت/احیا/امتیاز + هر ۶ سوئیت هدلس سبز؛ حالا CI هم هر بار همهٔ سوئیت‌ها را قبل از ساخت APK اجرا می‌کند.
 
             ## نسخهٔ ۲.۶.۱ — رفع باگ «باسِ موج ۱۰ گم می‌شود» + دَش قدرتمندتر
             - **باس دیگر هرگز گم نمی‌شود (باگ گزارش‌شدهٔ موج ۱۰):** سرعت باس‌ها (۴۶–۸۴) خیلی کمتر از شلغم (~۴۶۰) است و در نقشهٔ بی‌نهایت هیچ مرزی نیست؛ اگر بازیکن می‌دوید، باس عقب می‌ماند و در افق گم می‌شد و چون موج باس فقط با مرگ باس تمام می‌شود، موج هیچ‌وقت تمام نمی‌شد. حالا:
