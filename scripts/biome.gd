@@ -11,55 +11,53 @@ const DEFS := {
         ID.DAY: {
                 "name": "باغچهٔ روز", "ground_mod": Color(1.0, 1.0, 1.0, 1.0),
                 "fog_color": Color(1.0, 0.95, 0.8, 0.0), "fog_alpha": 0.0,
-                "ambient": "none", "enemy_tint": Color.WHITE, "music_pitch": 1.0,
-                "bg_texture": "", "accent": Color(0.25, 0.74, 0.70),
+                "ambient": "none", "enemy_tint": Color.WHITE, "music_pitch": 1.0, "accent": Color(0.25, 0.74, 0.70),
         },
         ID.DAWN: {
                 "name": "سحر باغچه", "ground_mod": Color(1.08, 0.94, 0.9, 1.0),
                 "fog_color": Color(1.0, 0.72, 0.45, 1.0), "fog_alpha": 0.16,
-                "ambient": "petals", "enemy_tint": Color(1.06, 0.98, 0.96), "music_pitch": 1.02,
-                "bg_texture": "res://assets/images/biome/bg_dawn.png", "accent": Color(1.0, 0.68, 0.45),
+                "ambient": "petals", "enemy_tint": Color(1.06, 0.98, 0.96), "music_pitch": 1.02, "accent": Color(1.0, 0.68, 0.45),
         },
         ID.NIGHT: {
                 "name": "باغچهٔ شب", "ground_mod": Color(0.7, 0.75, 0.95, 1.0),
                 "fog_color": Color(0.15, 0.2, 0.45, 1.0), "fog_alpha": 0.28,
                 "ambient": "fireflies", "enemy_tint": Color(0.9, 0.92, 1.1),
-                "music_pitch": 0.92, "bg_texture": "res://assets/images/biome/bg_night.png",
+                "music_pitch": 0.92,
                 "accent": Color(0.55, 0.7, 1.0),
         },
         ID.FOG: {
                 "name": "مه صبحگاهی", "ground_mod": Color(0.88, 0.9, 0.92, 1.0),
                 "fog_color": Color(0.75, 0.8, 0.85, 1.0), "fog_alpha": 0.3,
                 "ambient": "fogmotes", "enemy_tint": Color(0.94, 0.96, 0.98),
-                "music_pitch": 0.96, "bg_texture": "res://assets/images/biome/bg_fog.png",
+                "music_pitch": 0.96,
                 "accent": Color(0.72, 0.78, 0.85),
         },
         ID.STORM: {
                 "name": "طوفان باغچه", "ground_mod": Color(0.75, 0.78, 0.82, 1.0),
                 "fog_color": Color(0.35, 0.38, 0.42, 1.0), "fog_alpha": 0.22,
                 "ambient": "rain", "enemy_tint": Color(0.9, 0.92, 0.98),
-                "music_pitch": 0.96, "bg_texture": "res://assets/images/biome/bg_storm.png",
+                "music_pitch": 0.96,
                 "accent": Color(0.7, 0.85, 0.95),
         },
         ID.WINTER: {
                 "name": "زمستان باغچه", "ground_mod": Color(0.92, 0.95, 1.05, 1.0),
                 "fog_color": Color(0.85, 0.9, 1.0, 1.0), "fog_alpha": 0.18,
                 "ambient": "snow", "enemy_tint": Color(0.92, 0.95, 1.08),
-                "music_pitch": 0.9, "bg_texture": "res://assets/images/biome/bg_winter.png",
+                "music_pitch": 0.9,
                 "accent": Color(0.75, 0.85, 1.0),
         },
         ID.FESTIVAL: {
                 "name": "جشن برداشت", "ground_mod": Color(1.12, 1.0, 0.82, 1.0),
                 "fog_color": Color(1.0, 0.7, 0.3, 1.0), "fog_alpha": 0.22,
                 "ambient": "confetti", "enemy_tint": Color(1.1, 1.05, 0.95),
-                "music_pitch": 1.06, "bg_texture": "res://assets/images/biome/bg_festival.png",
+                "music_pitch": 1.06,
                 "accent": Color(1.0, 0.78, 0.3),
         },
         ID.INFERNO: {
                 "name": "جهنم فلفلی", "ground_mod": Color(1.05, 0.82, 0.72, 1.0),
                 "fog_color": Color(0.7, 0.25, 0.12, 1.0), "fog_alpha": 0.26,
                 "ambient": "embers", "enemy_tint": Color(1.12, 0.9, 0.85),
-                "music_pitch": 0.88, "bg_texture": "res://assets/images/biome/bg_inferno.png",
+                "music_pitch": 0.88,
                 "accent": Color(1.0, 0.45, 0.25),
         },
 }
@@ -88,16 +86,8 @@ static func apply(arena: Node2D, biome_id: int, screen_host: Node2D = null) -> A
                 return created
         var host := arena if screen_host == null else screen_host
 
-        # ۱) اورلِی پس‌زمینهٔ بایوم (با کمرنگ کردن) — روی گرهٔ صفحه‌دنبال‌کن
-        if def["bg_texture"] != "":
-                var bg := Sprite2D.new()
-                bg.texture = load(def["bg_texture"])
-                bg.centered = true
-                bg.position = Vector2.ZERO
-                bg.z_index = -9
-                bg.modulate = Color(1, 1, 1, 0.55)
-                host.add_child(bg)
-                created.append(bg)
+        # ۱) پس‌زمینهٔ تصویری حذف شد — بایوم فقط رنگ مپ را عوض می‌کند (درخواست کاربر + کارایی)
+        # (تینت زمین ground_mod + مه رنگی در بخش ۲ همان کار را بدون تکسچر سنگین انجام می‌دهند)
 
         # ۲) لایهٔ مه رنگی بالای همه (زیر FX) — Polygon2D برای رندر مطمئن زیر Node2D
         var fog := Polygon2D.new()

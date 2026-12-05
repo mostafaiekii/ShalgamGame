@@ -331,6 +331,9 @@ func _physics_process(delta: float) -> void:
                                 arena.shake(3.0)
                 if _charge_t <= 0.0:
                         _charging = false
+                        # پایان شارژ = پایان الگو — وگرنه باس در charge_go با سرعت کهنه گیر می‌کند
+                        if _pat_state == "charge_go":
+                                _end_pattern()
         else:
                 velocity = move + _kb
         _kb = _kb.move_toward(Vector2.ZERO, 900.0 * delta)
@@ -344,9 +347,11 @@ func _physics_process(delta: float) -> void:
                         FX.teleport_poof(_fx_parent(), global_position, Color(0.6, 0.45, 1.0, 0.8))
                         Sfx.play("zap", -6.0)
 
-        # آسیب تماسی — بمب‌گذار با انفجار می‌دهد، موش نمی‌گزد
+        # آسیب تماسی — با فاصلهٔ پس از حرکت (فاصلهٔ کهنهٔ قبل از حرکت ضربه‌ها را جا می‌گذاشت)
         var contact: float = radius + 34.0
-        if alive and dist < contact and _contact_cd <= 0.0 and not _charging \
+        var post_dist: float = global_position.distance_to(player.global_position) \
+                if player != null and is_instance_valid(player) else INF
+        if alive and post_dist < contact and _contact_cd <= 0.0 and not _charging \
                         and not edef.get("bomber", false) and not edef.get("thief", false):
                 _contact_cd = 0.8
                 player.take_hit(dmg)
@@ -627,11 +632,12 @@ func _boss_ai(delta: float, player: Node2D, to_player: Vector2, dist: float) -> 
 
         match _pat_state:
                 "idle":
-                        # بند لش — اگر بازیکن بدود، باس با سرعت جبرانی دنبال می‌کند (همیشه در دید)
+                        # تعقیب همیشه‌فعال — سرعت معقول: نه خزیدن، نه پرش ناگهانی
+                        # (فراخوان >۹۵۰ فقط ضمانت است؛ باس باید دنبال شلغم بیاید و بزند)
                         if dist > BOSS_LEASH:
-                                velocity = to_player.normalized() * minf(dist * 1.5, 1500.0)
+                                velocity = to_player.normalized() * clampf(dist * 1.2, maxf(speed, 160.0), 420.0)
                         else:
-                                velocity = to_player.normalized() * speed
+                                velocity = to_player.normalized() * maxf(speed, 150.0)
                         _boss_timer -= delta
                         if _boss_timer <= 0.0 and not _charging:
                                 _start_next_pattern(player, to_player, dist)
@@ -701,12 +707,10 @@ func _boss_ai(delta: float, player: Node2D, to_player: Vector2, dist: float) -> 
                                 _do_radial(player, 8, 380.0)
                                 _end_pattern()
 
-        # مدیریت شارژ فعال (از الگوی شارژ)
-        if _charging:
-                if _charge_t <= 0.0:
-                        _charging = false
-                        if _pat_state == "charge_go":
-                                _end_pattern()
+        # نگهبان گیرکردن — باگ باس موج ۱۰: اگر charge_go بدون شارژ فعال ماند
+        # (شارژ در بلوک فیزیک تمام می‌شود اما الگو باز نمی‌شد → پرواز بی‌نهایت + فراخوان مکرر)، الگو بسته شود
+        if _pat_state == "charge_go" and not _charging:
+                _end_pattern()
 
 func _start_next_pattern(player: Node2D, to_player: Vector2, dist: float) -> void:
         if _patterns.is_empty():
@@ -780,8 +784,11 @@ func _do_summon_boss() -> void:
         FX.shockwave(_fx_parent(), global_position, 140.0, Color(0.75, 0.4, 1.0, 0.85), 0.5)
 
 func _do_slam(player: Node2D) -> void:
-        # فرود در نقطهٔ هدف — آسیب + موج شوک
-        global_position = _slam_target
+        # فرود در نقطهٔ هدف — حداکثر ۴۶۰ پیکسل دورتر از شروع پرش
+        # (دَش ۱۵۰۰ پیکسلی بازیکن باس را به اعماق نقشه نمی‌برد)
+        var land: Vector2 = _slam_start + (_slam_target - _slam_start).limit_length(460.0)
+        global_position = land
+        _slam_target = land
         Sfx.play("stomp", 0.0)
         FX.shockwave(_fx_parent(), _slam_target, radius + 90.0, Color(1.0, 0.55, 0.3, 0.9), 0.45)
         FX.burst(_fx_parent(), _slam_target, Color(0.7, 0.55, 0.4, 0.9), 16, 240.0, 0.5, 1.0)

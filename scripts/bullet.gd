@@ -53,6 +53,11 @@ var pulse_t := 0.0
 var _warned := false
 
 func _ready() -> void:
+        # سقف ایمنی گلوله — در موج‌های بالا انبوه گلوله فیزیکِ موبایل را می‌کشد
+        if arena != null and is_instance_valid(arena) and arena.projectiles != null \
+                        and arena.projectiles.get_child_count() > 240:
+                queue_free()
+                return
         collision_layer = 0
         collision_mask = 2 if is_player_bullet else 1
         var shape := CollisionShape2D.new()

@@ -958,6 +958,7 @@ func save_run() -> void:
                 "wave": wave, "kills": kills, "score": score,
                 "combo_best": combo_best, "difficulty": difficulty,
                 "char_id": char_id, "endless": endless,
+                "revive_used": revive_used,   # یک احیا در کل ران — حتی بعد از ادامه از سیو
                 "saved_at": Time.get_datetime_string_from_system(false, true),
         }
         var f := FileAccess.open(RUN_SAVE_PATH, FileAccess.WRITE)
@@ -997,7 +998,8 @@ func load_run() -> bool:
         combo_best = int(parsed.get("combo_best", 0))
         difficulty = float(parsed.get("difficulty", 1.0))
         wave_time_left = 0.0
-        revive_used = false   # در هر ادامه، شانس احیا دوباره هست
+        # احیاِ استفاده‌شده باقی می‌ماند — سیو لک = احیای تازه (رفع حلقهٔ جاودانگی)
+        revive_used = bool(parsed.get("revive_used", true))
         combo = 0
         combo_timer = 0.0
         combo_window = COMBO_WINDOW

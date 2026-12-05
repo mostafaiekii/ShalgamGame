@@ -211,8 +211,9 @@ func _process(delta: float) -> void:
         _spawn_t -= delta
         var interval: float = maxf(0.35, 1.15 - Game.wave * 0.011)
         var mod_def: Dictionary = WaveMod.get_def(mod_id)
-        var alive_cap := 64.0 if OS.has_feature("mobile") else 95.0
-        var max_alive: int = int(minf(24 + Game.wave * 2, alive_cap) * float(mod_def["count_mul"]))
+        # بودجهٔ دشمن — بعد از موج ۱۰ گوشی هنگ می‌کرد؛ سقف محافظه‌کارانه‌تر روی موبایل
+        var alive_cap := 44.0 if OS.has_feature("mobile") else 80.0
+        var max_alive: int = int(minf(20 + Game.wave * 1.5, alive_cap) * float(mod_def["count_mul"]))
         if is_boss_wave:
                 max_alive = int(max_alive * 0.5)
         if _spawn_t <= 0.0 and alive_enemies() < max_alive:
@@ -227,6 +228,22 @@ func _process(delta: float) -> void:
                                 continue
                         var pos := cluster_point + Vector2(randf_range(-60, 60), randf_range(-60, 60)) if mod_id == WaveMod.ID.SWARM else _edge_point(60.0)
                         spawn_enemy(_pick_type(), pos)
+        # بودجهٔ پیکاپ — فیروزه‌های جمع‌نشده انباشته می‌شوند و موبایل هنگ می‌کند؛
+        # قدیمی‌ترین‌ها خودکار جمع می‌شوند (پاداش کامل، بدون گرهٔ اضافه)
+        if Engine.get_physics_frames() % 60 == 0:
+                var pk_count := pickups.get_child_count()
+                if pk_count > 130:
+                        var culled := 0
+                        for c in pickups.get_children():
+                                if culled >= pk_count - 130:
+                                        break
+                                if is_instance_valid(c) and str(c.get("kind")) == "material" and not bool(c.get("_collected")):
+                                        c.set("_collected", true)
+                                        Game.add_materials(1)
+                                        Game.add_xp(1)
+                                        Game.add_score(2)
+                                        c.queue_free()
+                                        culled += 1
 
 # ───────── رویدادهای میانهٔ موج — بازی را زنده نگه می‌دارند ─────────
 func _check_events() -> void:
